@@ -5,6 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron';
 import {
   createProvider,
   PRESET_DEFAULTS,
+  rebuildIndex,
   ProviderPresetSchema,
   ProviderProfileSchema,
   slugify,
@@ -12,7 +13,8 @@ import {
   type ProviderProfile
 } from '@foundry/core';
 import { z } from 'zod';
-import { IPC, type McpSetup, type ProfileActionResult, type SettingsInfo } from '../shared/api.js';
+import { IPC, type McpSetup, type ProfileActionResult, type RebuildIndexUiResult, type SettingsInfo } from '../shared/api.js';
+import { resolveAppProviders } from './providers.js';
 import { getSecret, hasSecret, secretBackend, secretsAvailable, setSecret } from './secrets.js';
 
 /** 06 / Settings: provider profiles, Keychain-held API keys, vault location, MCP setup. */
@@ -240,6 +242,22 @@ export function registerSettingsIpc({ ctx, broadcast }: { ctx: FoundryContext; b
       app.exit(0);
     }, 300);
     return { changed: true, path: picked };
+  });
+
+  let rebuilding = false;
+  handle(IPC.settingsRebuildIndex, async (): Promise<RebuildIndexUiResult> => {
+    if (rebuilding) return { ok: false, error: 'a rebuild is already running' };
+    rebuilding = true;
+    try {
+      const { embedder } = resolveAppProviders(ctx.vault.config());
+      const res = await rebuildIndex(ctx, { embedder });
+      broadcast(IPC.evVaultChanged, { reason: 'edit' });
+      return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    } finally {
+      rebuilding = false;
+    }
   });
 
   handle(IPC.clipboardWrite, (text: unknown) => {

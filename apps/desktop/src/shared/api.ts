@@ -97,6 +97,7 @@ export const IPC = {
   settingsFetchModels: 'settings:fetch-models',
   settingsTest: 'settings:test',
   settingsChooseVault: 'settings:choose-vault',
+  settingsRebuildIndex: 'settings:rebuild-index',
   clipboardWrite: 'clipboard:write',
   // main → renderer events
   evVaultChanged: 'vault:changed',
@@ -285,6 +286,17 @@ export interface SettingsInfo {
   mcp: McpSetup;
 }
 
+export interface RebuildIndexUiResult {
+  ok: boolean;
+  error?: string;
+  indexed?: number;
+  errors?: Array<{ path: string; message: string }>;
+  orphanEmbeddingsRemoved?: number;
+  embedded?: number | null;
+  embedError?: string;
+  durationMs?: number;
+}
+
 export interface ProfileActionResult {
   ok: boolean;
   error?: string;
@@ -338,6 +350,7 @@ export interface FoundryApi {
     fetchModels(draft: ProfileDraft, apiKey?: string): Promise<FetchModelsResult>;
     test(draft: ProfileDraft, apiKey?: string): Promise<TestConnectionUiResult>;
     chooseVault(): Promise<{ changed: boolean; path?: string }>;
+    rebuildIndex(): Promise<RebuildIndexUiResult>;
   };
   copyToClipboard(text: string): Promise<void>;
   recall: {

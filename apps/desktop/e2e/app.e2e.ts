@@ -342,6 +342,20 @@ try {
     await page.screenshot({ path: path.join(shotsDir, 'phase6-settings.png') });
   });
 
+  await step('06 Settings: Rebuild index restores a damaged SQLite index from the vault', async () => {
+    const db = new Database(path.join(vaultPath, '.foundry/index.sqlite'));
+    db.prepare("UPDATE concepts SET title = 'CORRUPTED' WHERE id = 'wal-durability'").run();
+    const due = (db.prepare("SELECT due FROM drills WHERE id = 'drill-lsm-bloom'").get() as { due: string }).due;
+    db.close();
+    await page.click('[data-testid="rebuild-index"]');
+    await page.waitForSelector('[data-testid="rebuild-result"]:has-text("RE-INDEXED")', { timeout: 20_000 });
+    assert.match(await page.locator('[data-testid="rebuild-result"]').innerText(), /EMBEDDED/);
+    const check = new Database(path.join(vaultPath, '.foundry/index.sqlite'), { readonly: true });
+    assert.match((check.prepare("SELECT title FROM concepts WHERE id = 'wal-durability'").get() as { title: string }).title, /Write-Ahead/);
+    assert.equal((check.prepare("SELECT due FROM drills WHERE id = 'drill-lsm-bloom'").get() as { due: string }).due, due);
+    check.close();
+  });
+
   await step('no renderer errors or CSP violations', async () => {
     assert.deepEqual(consoleErrors, []);
   });

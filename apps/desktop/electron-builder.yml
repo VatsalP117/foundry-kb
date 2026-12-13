@@ -1,15 +1,19 @@
 # Local macOS packaging: pnpm --filter desktop build:mac → release/Foundry KB-<version>-<arch>.dmg (+ .app)
 appId: dev.foundry.kb
 productName: Foundry KB
+# resources/icon.png (1024×1024, from icon.svg) → .icns for macOS, PNG for Linux.
+icon: resources/icon.png
 directories:
   output: release
-  buildResources: build
+  buildResources: resources
 files:
   - out/**
+  - resources/icon.png
   - package.json
 # Native SQLite binding must live outside the asar archive.
 asarUnpack:
   - '**/*.node'
+  - resources/**
 npmRebuild: false
 mac:
   target:

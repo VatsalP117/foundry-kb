@@ -145,6 +145,9 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   Regenerating the same week replaces it. Archive + reader view.
 - **06 / Settings:**
   - Vault folder (shown with Git status; *Change folder…* restarts the app on the new vault).
+  - **Rebuild index:** drops every derived row in `.foundry/index.sqlite` and re-indexes it from the Markdown files and
+    `.foundry/fsrs-state.json` (re-embedding stale chunks when an embedding provider is set). The embedding cache and
+    MCP activity log are kept. Use it if the index looks out of sync with the vault.
   - Provider profiles from presets (OpenAI, OpenRouter, Ollama, LM Studio, custom OpenAI-compatible, Claude CLI):
     base URL, extra headers, **Fetch Models** (`GET {baseURL}/models`), **Test Connection** (chat probe + embedding
     probe), separate active **chat** and **embedding** profiles. Profiles are committed in `.foundry/config.json`;
@@ -163,3 +166,5 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   Developer ID identity / `CSC_LINK` and remove `identity: null` from `electron-builder.yml`. The workspace packages
   are bundled into the main process; only `better-sqlite3` ships in `node_modules`, and its prebuilt N-API binaries
   cover darwin-arm64 and darwin-x64.
+- **App icon:** `apps/desktop/resources/icon.svg` is the source; `pnpm --filter desktop icon` re-renders the 1024×1024
+  `icon.png` that electron-builder turns into the `.icns`. In dev on macOS the Dock icon is set at runtime.

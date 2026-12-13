@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ProfileDraft, ProviderPreset, ProviderProfile, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
+import type { ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
 import { api } from '../lib/api';
 import { useApp } from '../store/app';
 
@@ -263,6 +263,7 @@ export function SettingsView() {
   const [info, setInfo] = useState<SettingsInfo | null>(null);
   const [editing, setEditing] = useState<{ draft: ProfileDraft; hasKey: boolean } | null>(null);
   const [picking, setPicking] = useState(false);
+  const [rebuild, setRebuild] = useState<RebuildIndexUiResult | 'running' | null>(null);
 
   const load = async (): Promise<void> => setInfo(await api.settings.get());
   useEffect(() => {
@@ -317,6 +318,25 @@ export function SettingsView() {
             </div>
           </div>
           <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="rebuild-index"
+              disabled={rebuild === 'running'}
+              title="Drop the SQLite index and rebuild it from the Markdown files and .foundry/fsrs-state.json"
+              onClick={() => {
+                setRebuild('running');
+                void api.settings.rebuildIndex().then(async (r) => {
+                  setRebuild(r);
+                  await load();
+                  await refreshApp();
+                });
+              }}
+              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-50 flex items-center gap-2"
+              style={{ borderColor: 'var(--kb-border-strong)' }}
+            >
+              {rebuild === 'running' && <span className="kb-pulse inline-block w-1.5 h-1.5 rounded-full" style={{ background: 'var(--kb-accent)' }} />}
+              {rebuild === 'running' ? 'REBUILDING…' : 'REBUILD INDEX'}
+            </button>
             <button type="button" onClick={revealInFinder} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border-strong)' }}>
               {window.foundry.platform === 'darwin' ? 'REVEAL IN FINDER' : 'SHOW FOLDER'}
             </button>
@@ -335,6 +355,30 @@ export function SettingsView() {
             </button>
           </div>
         </div>
+        {rebuild && rebuild !== 'running' && (
+          <div className="kb-mono text-xs space-y-1" data-testid="rebuild-result">
+            {rebuild.ok ? (
+              <div style={{ color: rebuild.errors?.length ? 'var(--kb-amber)' : 'var(--kb-green)' }}>
+                ✓ RE-INDEXED {rebuild.indexed} FILES IN {rebuild.durationMs}ms
+                {rebuild.embedded !== null && rebuild.embedded !== undefined ? ` · ${rebuild.embedded} EMBEDDED` : ' · NO EMBEDDER (BM25 ONLY)'}
+                {rebuild.orphanEmbeddingsRemoved ? ` · ${rebuild.orphanEmbeddingsRemoved} STALE VECTORS PRUNED` : ''}
+                {rebuild.errors?.length ? ` · ${rebuild.errors.length} FILE ERROR${rebuild.errors.length === 1 ? '' : 'S'}` : ''}
+              </div>
+            ) : (
+              <div style={{ color: 'var(--kb-accent)' }}>REBUILD FAILED · {rebuild.error}</div>
+            )}
+            {rebuild.embedError && <div style={{ color: 'var(--kb-amber)' }}>Embedding skipped: {rebuild.embedError}</div>}
+            {rebuild.errors?.map((e) => (
+              <div key={e.path} style={{ color: 'var(--kb-text-3)' }}>
+                {e.path}: {e.message}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+          Rebuild index drops everything derived from Markdown and re-reads the vault; review history comes back from
+          .foundry/fsrs-state.json, and unchanged text is not re-embedded.
+        </p>
       </Section>
 
       <Section

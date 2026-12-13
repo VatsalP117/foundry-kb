@@ -30,3 +30,4 @@ export * from './pipelines/recall.js';
 export * from './pipelines/questions.js';
 export * from './pipelines/chat.js';
 export * from './pipelines/digest.js';
+export * from './db/rebuild.js';

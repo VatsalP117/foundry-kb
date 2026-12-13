@@ -46,7 +46,8 @@ const api: FoundryApi = {
     setActive: (chat, embedding) => ipcRenderer.invoke(IPC.settingsSetActive, chat, embedding),
     fetchModels: (draft, apiKey) => ipcRenderer.invoke(IPC.settingsFetchModels, draft, apiKey),
     test: (draft, apiKey) => ipcRenderer.invoke(IPC.settingsTest, draft, apiKey),
-    chooseVault: () => ipcRenderer.invoke(IPC.settingsChooseVault)
+    chooseVault: () => ipcRenderer.invoke(IPC.settingsChooseVault),
+    rebuildIndex: () => ipcRenderer.invoke(IPC.settingsRebuildIndex)
   },
   copyToClipboard: (text) => ipcRenderer.invoke(IPC.clipboardWrite, text),
   recall: {

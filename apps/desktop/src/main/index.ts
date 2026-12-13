@@ -5,6 +5,8 @@ import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 import { listActivity, openFoundry, resolveVaultPath, Vault, type FoundryContext } from '@foundry/core';
 import { IPC, type VaultChangedEvent } from '../shared/api.js';
 import { registerIpc } from './ipc.js';
+// electron-vite copies the asset into out/ and resolves its path at runtime.
+import appIcon from '../../resources/icon.png?asset';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === 'darwin';
@@ -73,6 +75,8 @@ function createWindow(): BrowserWindow {
     minHeight: 680,
     show: false,
     title: 'Foundry KB',
+    // macOS takes the icon from the bundle (.icns); Linux/Windows windows need it explicitly.
+    ...(isMac ? {} : { icon: appIcon }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#08080a' : '#f6f5f2',
     ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 15 } } : {}),
     webPreferences: {
@@ -109,6 +113,8 @@ app.setName('Foundry KB');
 if (process.env.FOUNDRY_USER_DATA_DIR) app.setPath('userData', path.resolve(process.env.FOUNDRY_USER_DATA_DIR));
 
 void app.whenReady().then(async () => {
+  // In `pnpm dev` the Dock would show the stock Electron icon.
+  if (isMac && !app.isPackaged) app.dock?.setIcon(appIcon);
   try {
     ctx = await bootCore();
   } catch (err) {

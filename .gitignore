@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+release/
+build/
+*.tsbuildinfo
+
+# Local SQLite & secrets
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.local
+.env.*.local
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+pnpm-debug.log*

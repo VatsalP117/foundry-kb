@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundry KB — macOS App Mockup</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped Factory-inspired theme tokens (never overrides host :root) */
+    .kb-shell {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      --kb-bg: #08080a;
+      --kb-surface: #0f0f12;
+      --kb-surface-2: #15151a;
+      --kb-surface-hover: #1b1b22;
+      --kb-border: #232329;
+      --kb-border-strong: #32323b;
+      --kb-text: #f4f4f6;
+      --kb-text-2: #a1a1aa;
+      --kb-text-3: #71717a;
+      --kb-accent: #ef6f2e;
+      --kb-accent-hover: #f97a38;
+      --kb-accent-soft: rgba(239, 111, 46, 0.12);
+      --kb-accent-border: rgba(239, 111, 46, 0.42);
+      --kb-green: #34d399;
+      --kb-green-soft: rgba(52, 211, 153, 0.12);
+      --kb-amber: #fbbf24;
+      --kb-amber-soft: rgba(251, 191, 36, 0.12);
+      --kb-blue: #60a5fa;
+      --kb-blue-soft: rgba(96, 165, 250, 0.12);
+      --kb-grid-dot: rgba(255, 255, 255, 0.05);
+      background: var(--kb-bg);
+      color: var(--kb-text);
+    }
+
+    .kb-shell[data-theme="light"] {
+      --kb-bg: #f6f5f2;
+      --kb-surface: #ffffff;
+      --kb-surface-2: #f1efe9;
+      --kb-surface-hover: #eae7df;
+      --kb-border: #e2dfd7;
+      --kb-border-strong: #ccc8bd;
+      --kb-text: #141416;
+      --kb-text-2: #52525b;
+      --kb-text-3: #71717a;
+      --kb-accent: #d95a1b;
+      --kb-accent-hover: #c24c12;
+      --kb-accent-soft: rgba(217, 90, 27, 0.1);
+      --kb-accent-border: rgba(217, 90, 27, 0.38);
+      --kb-green: #059669;
+      --kb-green-soft: rgba(5, 150, 105, 0.1);
+      --kb-amber: #b45309;
+      --kb-amber-soft: rgba(180, 83, 9, 0.1);
+      --kb-blue: #2563eb;
+      --kb-blue-soft: rgba(37, 99, 235, 0.1);
+      --kb-grid-dot: rgba(0, 0, 0, 0.06);
+    }
+
+    .kb-mono {
+      font-family: "SF Mono", ui-monospace, Menlo, Monaco, "Cascadia Code", monospace;
+    }
+
+    .kb-dot-bg {
+      background-image: radial-gradient(var(--kb-grid-dot) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    .kb-card {
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+    }
+
+    .kb-card-2 {
+      background: var(--kb-surface-2);
+      border: 1px solid var(--kb-border);
+    }
+
+    .kb-interactive {
+      transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+    }
+
+    .kb-interactive:hover {
+      border-color: var(--kb-border-strong);
+      background: var(--kb-surface-hover);
+    }
+
+    .kb-accent-card {
+      background: var(--kb-accent-soft);
+      border: 1px solid var(--kb-accent-border);
+    }
+
+    .kb-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .kb-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .kb-scroll::-webkit-scrollbar-thumb {
+      background: var(--kb-border-strong);
+      border-radius: 3px;
+    }
+
+    dialog.kb-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .kb-pulse {
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-2 sm:p-4 min-h-screen">
+
+  <!-- macOS App Window Frame -->
+  <div id="kbApp" class="kb-shell rounded-xl border border-[var(--kb-border-strong)] shadow-2xl overflow-hidden flex flex-col max-w-[1440px] mx-auto" data-theme="dark" style="min-height: 760px;">
+
+    <!-- macOS Titlebar -->
+    <header class="h-11 px-3 sm:px-4 flex items-center justify-between gap-3 border-b select-none shrink-0" style="background: var(--kb-surface); border-color: var(--kb-border);">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Traffic lights -->
+        <div class="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+          <span class="w-3 h-3 rounded-full bg-[#ff5f56] inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-[#ffbd2e] inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-[#27c93f] inline-block"></span>
+        </div>
+
+        <!-- Mobile Nav Toggle -->
+        <button id="mobileNavBtn" class="lg:hidden kb-mono text-xs px-2 py-1 rounded border" style="border-color: var(--kb-border); color: var(--kb-text-2);">
+          MENU
+        </button>
+
+        <!-- Brand + Repo -->
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded text-xs font-bold kb-mono shrink-0" style="background: var(--kb-accent); color: #09090b;">F</span>
+          <span class="kb-mono text-xs font-semibold tracking-wider uppercase truncate">FOUNDRY // KB</span>
+          <span class="hidden md:inline-block kb-mono text-xs px-2 py-0.5 rounded border truncate" style="border-color: var(--kb-border); color: var(--kb-text-3);">~/vault · git clean</span>
+        </div>
+      </div>
+
+      <!-- Center Search Trigger -->
+      <button id="openSearchBtn" class="hidden sm:flex items-center justify-between gap-6 px-3 py-1.5 rounded-md border text-xs w-72 lg:w-96 kb-interactive" style="background: var(--kb-bg); border-color: var(--kb-border); color: var(--kb-text-3);">
+        <span class="flex items-center gap-2 truncate">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
+          <span>Search concepts, sources, mental models...</span>
+        </span>
+        <kbd class="kb-mono text-xs px-1.5 py-0.5 rounded border" style="border-color: var(--kb-border-strong); color: var(--kb-text-2);">⌘K</kbd>
+      </button>
+
+      <!-- Right Status & Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-md border kb-mono text-xs" style="background: var(--kb-green-soft); border-color: rgba(52,211,153,0.28); color: var(--kb-green);">
+          <span class="w-1.5 h-1.5 rounded-full kb-pulse" style="background: var(--kb-green);"></span>
+          MCP LIVE · CLAUDE + AGY
+        </div>
+
+        <button id="themeToggleBtn" title="Toggle Dark / Warm Light" class="px-2.5 py-1 rounded-md border kb-mono text-xs kb-interactive" style="border-color: var(--kb-border); color: var(--kb-text-2);">
+          DARK
+        </button>
+
+        <button id="openIngestBtn" class="px-3 py-1.5 rounded-md kb-mono text-xs font-semibold tracking-wide transition-colors" style="background: var(--kb-accent); color: #09090b;">
+          + INGEST
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="flex flex-1 min-h-0 relative">
+
+      <!-- Left Navigation Rail -->
+      <aside id="sidebar" class="hidden lg:flex w-60 shrink-0 flex-col justify-between border-r p-3 select-none" style="background: var(--kb-surface); border-color: var(--kb-border);">
+        <div class="space-y-5">
+          <div>
+            <div class="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2" style="color: var(--kb-text-3);">WORKSPACE</div>
+            <nav id="mainNav" role="tablist" aria-label="Knowledge Base Sections" class="space-y-1">
+              <!-- Populated by JS -->
+            </nav>
+          </div>
+
+          <div>
+            <div class="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2 flex items-center justify-between" style="color: var(--kb-text-3);">
+              <span>DOMAINS</span>
+              <span>10</span>
+            </div>
+            <div id="domainQuickList" class="space-y-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div>
+            <div class="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2" style="color: var(--kb-text-3);">AI CONNECTIONS</div>
+            <div class="kb-card-2 rounded-lg p-2.5 space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="kb-mono" style="color: var(--kb-text);">Claude Code</span>
+                <span class="kb-mono" style="color: var(--kb-green);">MCP ●</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="kb-mono" style="color: var(--kb-text);">Antigravity</span>
+                <span class="kb-mono" style="color: var(--kb-green);">MCP ●</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="kb-mono" style="color: var(--kb-text);">In-App LLM</span>
+                <span class="kb-mono" style="color: var(--kb-accent);">SONNET 4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Daily Recall Widget -->
+        <div class="kb-accent-card rounded-lg p-3 space-y-2 mt-4">
+          <div class="flex items-center justify-between">
+            <span class="kb-mono text-xs uppercase tracking-wider font-semibold" style="color: var(--kb-accent);">DAILY RECALL</span>
+            <span id="sidebarDueBadge" class="kb-mono text-xs font-semibold" style="color: var(--kb-text);">3 DUE</span>
+          </div>
+          <p class="text-xs leading-relaxed" style="color: var(--kb-text-2);">2 database mental models are decaying below 45% stability.</p>
+          <button id="sidebarStartRecall" class="w-full py-1.5 rounded kb-mono text-xs font-semibold transition-opacity hover:opacity-90" style="background: var(--kb-accent); color: #09090b;">
+            START 3-MIN DRILL →
+          </button>
+        </div>
+      </aside>
+
+      <!-- Mobile Nav Sheet -->
+      <div id="mobileNavDrawer" class="hidden fixed inset-0 z-40 lg:hidden" style="background: rgba(0,0,0,0.6);">
+        <div class="w-64 h-full p-3 flex flex-col justify-between border-r" style="background: var(--kb-surface); border-color: var(--kb-border);">
+          <div>
+            <div class="flex items-center justify-between pb-3 mb-3 border-b" style="border-color: var(--kb-border);">
+              <span class="kb-mono text-xs font-semibold uppercase">NAVIGATION</span>
+              <button id="closeMobileNavBtn" class="kb-mono text-xs px-2 py-0.5 rounded border" style="border-color: var(--kb-border);">ESC</button>
+            </div>
+            <div id="mobileNavItems" class="space-y-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Viewport -->
+      <main id="viewport" class="flex-1 min-w-0 overflow-y-auto kb-scroll kb-dot-bg p-4 sm:p-6">
+        <!-- Rendered dynamically by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ⌘K Hybrid Search Dialog -->
+  <dialog id="searchDialog" class="kb-dialog p-0 rounded-xl border w-[92vw] max-w-2xl bg-transparent overflow-hidden shadow-2xl" style="border-color: var(--kb-border-strong);">
+    <div id="searchDialogInner" class="kb-shell flex flex-col" data-theme="dark">
+      <div class="flex items-center gap-3 px-4 py-3 border-b" style="background: var(--kb-surface); border-color: var(--kb-border);">
+        <svg class="w-4 h-4 shrink-0" style="color: var(--kb-accent);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
+        <input id="searchInput" type="text" placeholder="Search concepts, your takes, raw HTML sources, or open questions..." class="w-full bg-transparent outline-none text-sm" style="color: var(--kb-text);" />
+        <span class="kb-mono text-xs px-2 py-0.5 rounded border shrink-0" style="border-color: var(--kb-border); color: var(--kb-text-3);">BM25 + EMBED</span>
+        <button id="closeSearchBtn" class="kb-mono text-xs px-2 py-1 rounded border" style="border-color: var(--kb-border); color: var(--kb-text-2);">ESC</button>
+      </div>
+      <div id="searchResults" class="max-h-96 overflow-y-auto kb-scroll p-2 space-y-1" style="background: var(--kb-bg);"></div>
+    </div>
+  </dialog>
+
+  <!-- + INGEST Pipeline Simulator Dialog -->
+  <dialog id="ingestDialog" class="kb-dialog p-0 rounded-xl border w-[94vw] max-w-2xl bg-transparent overflow-hidden shadow-2xl" style="border-color: var(--kb-border-strong);">
+    <div id="ingestDialogInner" class="kb-shell flex flex-col" data-theme="dark">
+      <div class="flex items-center justify-between px-4 py-3 border-b" style="background: var(--kb-surface); border-color: var(--kb-border);">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full" style="background: var(--kb-accent);"></span>
+          <span class="kb-mono text-xs font-semibold uppercase tracking-wider">INGESTION PIPELINE</span>
+        </div>
+        <button id="closeIngestBtn" class="kb-mono text-xs px-2 py-1 rounded border" style="border-color: var(--kb-border); color: var(--kb-text-2);">CLOSE</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4" style="background: var(--kb-bg);">
+        <!-- Source Type Tabs -->
+        <div class="flex flex-wrap gap-2">
+          <button data-ingest-mode="html" class="ingest-mode-btn kb-mono text-xs px-3 py-1.5 rounded border font-semibold">HTML FILE / URL</button>
+          <button data-ingest-mode="chat" class="ingest-mode-btn kb-mono text-xs px-3 py-1.5 rounded border">AI CHAT (MCP)</button>
+        </div>
+
+        <div id="ingestFormArea" class="space-y-3"></div>
+
+        <!-- Pipeline Trace Output -->
+        <div id="ingestTrace" class="hidden kb-card rounded-lg p-3.5 space-y-2.5 kb-mono text-xs"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // =========================================================================
+    // SEED DATA (Realistic backend / DB / AI / systems learner knowledge base)
+    // =========================================================================
+    const CONCEPTS = [
+      {
+        id: 'lsm-vs-btree',
+        title: 'LSM-Tree vs B-Tree Storage Engines',
+        domain: 'DATABASES',
+        secondaryDomain: 'SYSTEMS',
+        kind: 'Mental Model',
+        maturity: 'Synthesized',
+        stability: 34,
+        intervalDays: 3.2,
+        nextReview: 'Due today',
+        due: true,
+        layer: 0,
+        delta: 'I always thought B-trees were just "faster reads". The real trade-off is random in-place writes vs sequential append-only writes + background compaction spikes.',
+        synthesis: [
+          'B-Trees update fixed-size 4–16KB pages in-place; predictable read latency (O(log N)) but suffers write amplification and random disk I/O.',
+          'LSM-Trees buffer writes in an in-memory MemTable (backed by WAL), flush immutable SSTables sequentially, and merge them asynchronously via compaction.',
+          'Point lookups on LSM-Trees may check multiple SSTable levels — Bloom filters eliminate ~99% of unnecessary disk reads for non-existent keys.'
+        ],
+        nuance: {
+          title: 'Nuance across S1 (DDIA Ch.3) & S2 (RocksDB Tuning Guide)',
+          detail: 'DDIA frames LSM compaction as purely throughput-friendly, whereas S2 warns that unthrottled L0→L1 compaction causes severe p99 tail-latency stalls on NVMe SSDs.'
+        },
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'DDIA Ch.3 — Storage & Retrieval Notes.html', date: '2026-11-28', excerpt: 'Log-structured storage engines turn random writes into sequential writes on disk, enabling much higher write throughput at the cost of compaction overhead and read amplification...' },
+          { id: 'S2', type: 'URL', title: 'RocksDB Production Tuning & Compaction Traps', date: '2026-12-04', excerpt: 'When write rates exceed compaction bandwidth, L0 files pile up and trigger write stalls. Rate-limiting compaction I/O stabilizes p99 latency...' },
+          { id: 'S3', type: 'CHAT', title: 'Claude session: Why Cassandra uses LSM-trees', date: '2026-12-07', excerpt: 'Explored why time-series and write-heavy distributed stores default to LSM while OLTP Postgres stays on B-tree + WAL.' }
+        ],
+        links: ['wal-durability', 'postgres-mvcc', 'hnsw-vector-index'],
+        questionId: 'q-pgvector',
+        drill: {
+          prompt: 'When does an LSM-tree hurt read latency compared to a B-tree, and how do Bloom filters mitigate that specific failure mode?',
+          sampleAnswer: 'Because keys can be spread across the MemTable and multiple SSTable levels, a point lookup—especially for a key that does not exist—might have to check every level on disk. Bloom filters sit in memory per SSTable and quickly tell you if a key is definitely absent, skipping disk reads on irrelevant levels.',
+          nailed: [
+            'Identified multi-level SSTable scanning & worst-case lookup for missing keys',
+            'Accurately explained Bloom filter false-positive / zero-false-negative skipping'
+          ],
+          missed: [
+            'Mentioned point lookups well, but note that range scans still cannot use Bloom filters and require k-way merge iterators across levels.'
+          ],
+          newInterval: '11.4d'
+        }
+      },
+      {
+        id: 'postgres-mvcc',
+        title: 'Postgres MVCC, Tuple Visibility & Vacuum',
+        domain: 'DATABASES',
+        secondaryDomain: 'BACKEND',
+        kind: 'Mental Model',
+        maturity: 'Synthesized',
+        stability: 41,
+        intervalDays: 4.5,
+        nextReview: 'Due today',
+        due: true,
+        layer: 1,
+        delta: 'Postgres does NOT update rows in place — every UPDATE is actually an INSERT + mark-old-dead. That explains why high-churn tables bloat even when row count stays flat.',
+        synthesis: [
+          'Readers never block writers and writers never block readers because each row version stores xmin/xmax transaction IDs.',
+          'Dead tuples remain on heap pages until AUTOVACUUM marks space reusable (and updates visibility map for index-only scans).',
+          'Long-running idle transactions pin the oldest snapshot horizon, preventing vacuum from reclaiming dead tuples across the whole DB.'
+        ],
+        nuance: {
+          title: 'Nuance across S1 (Postgres Internals) & S2 (Uber Postgres→MySQL Post)',
+          detail: 'HOT (Heap-Only Tuple) updates avoid index write amplification ONLY when the updated column is not indexed and free space exists on the same 8KB page.'
+        },
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'postgres-mvcc-deep-dive.html', date: '2026-11-30', excerpt: 'Every UPDATE creates a new tuple version on the heap. Without HOT updates, every secondary index on the table must also receive a new entry pointing to the new CTID...' },
+          { id: 'S2', type: 'URL', title: 'Why Uber Switched from Postgres to MySQL (Revisited)', date: '2026-12-03', excerpt: 'Secondary indexes in Postgres point directly to physical tuple locations (ctid), unlike InnoDB where secondary indexes point to the primary key...' }
+        ],
+        links: ['wal-durability', 'lsm-vs-btree', 'pgbouncer-pooling'],
+        questionId: 'q-pgvector',
+        drill: {
+          prompt: 'Why can a single forgotten "idle in transaction" session cause table bloat across a busy PostgreSQL database?',
+          sampleAnswer: 'Because MVCC keeps old tuple versions visible for any active snapshot. An idle-in-transaction session holds its snapshot open, so autovacuum cannot reclaim any dead tuples created after that transaction started.',
+          nailed: [
+            'Connected active transaction snapshots to autovacuum reclamation horizon',
+            'Clear causal link from un-reclaimed dead tuples to heap/index bloat'
+          ],
+          missed: [
+            'Bonus production lever: setting idle_in_transaction_session_timeout protects against leaked app connections.'
+          ],
+          newInterval: '13.8d'
+        }
+      },
+      {
+        id: 'wal-durability',
+        title: 'Write-Ahead Logging (WAL) & Crash Recovery',
+        domain: 'DATABASES',
+        secondaryDomain: 'SYSTEMS',
+        kind: 'Mental Model',
+        maturity: 'Retained',
+        stability: 88,
+        intervalDays: 19.0,
+        nextReview: 'In 14 days',
+        due: false,
+        layer: 0,
+        delta: 'WAL is not just a Postgres feature — it is the universal primitive behind crash recovery, replication streams, and CDC pipelines.',
+        synthesis: [
+          'Before modifying any in-memory buffer page, the mutation record is appended sequentially to the WAL and fsynced on commit.',
+          'Checkpoints flush dirty pages to disk periodically so crash recovery only replays WAL segments since the last checkpoint.',
+          'Streaming replication and Debezium CDC simply tail the same WAL stream.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'aries-recovery-simplified.html', date: '2026-11-18', excerpt: 'Write-ahead logging decouples durability (fast sequential append) from random data-page flushes...' },
+          { id: 'S2', type: 'CHAT', title: 'Antigravity walkthrough: Postgres WAL & Checkpoints', date: '2026-11-24', excerpt: 'Walked through full_page_writes to prevent torn 8KB pages during power loss.' }
+        ],
+        links: ['postgres-mvcc', 'lsm-vs-btree', 'idempotent-queues'],
+        questionId: 'q-jobs',
+        drill: {
+          prompt: 'Why does Postgres enable full_page_writes after a checkpoint even though WAL already logs row deltas?',
+          sampleAnswer: 'OS filesystem blocks are 4KB while Postgres pages are 8KB, so a crash mid-flush can leave a torn page. Writing the full page image on the first change after a checkpoint guarantees clean recovery.',
+          nailed: ['Page size mismatch & torn page hazard', 'Checkpoint boundary mechanism'],
+          missed: [],
+          newInterval: '34.0d'
+        }
+      },
+      {
+        id: 'kv-cache-paged',
+        title: 'KV Cache & PagedAttention Memory Layout',
+        domain: 'AI / LLMs',
+        secondaryDomain: 'SYSTEMS',
+        kind: 'Mental Model',
+        maturity: 'Retained',
+        stability: 92,
+        intervalDays: 24.0,
+        nextReview: 'In 19 days',
+        due: false,
+        layer: 1,
+        delta: 'vLLM literally borrowed virtual memory paging from OS kernels to fix GPU VRAM fragmentation during LLM decoding. Classic systems thinking applied to AI.',
+        synthesis: [
+          'During autoregressive decode, caching past Key/Value tensors avoids O(N²) recomputation per token, shifting inference from compute-bound to memory-bandwidth-bound.',
+          'Contiguous pre-allocation wastes 60–80% of VRAM on internal fragmentation because output length is unknown upfront.',
+          'PagedAttention splits KV cache into fixed-size non-contiguous blocks mapped by a block table, enabling near-zero waste and copy-on-write prefix sharing.'
+        ],
+        nuance: {
+          title: 'Nuance across S1 (vLLM Paper) & S2 (FlashAttention-3 Blog)',
+          detail: 'PagedAttention solves VRAM capacity fragmentation, while FlashAttention optimizes SRAM-to-HBM tiling bandwidth — production engines combine both.'
+        },
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'vllm-paged-attention-annotated.html', date: '2026-11-21', excerpt: 'By partitioning each sequence KV cache into fixed token blocks, physical GPU memory blocks no longer need to be contiguous...' },
+          { id: 'S2', type: 'URL', title: 'Transformer Inference Arithmetic (Kipply)', date: '2026-11-25', excerpt: 'Decode step arithmetic intensity is tiny; GPU FLOPS sit idle waiting for weights and KV cache to stream from HBM...' }
+        ],
+        links: ['speculative-decoding', 'hnsw-vector-index'],
+        questionId: 'q-evals',
+        drill: {
+          prompt: 'Why is LLM decoding memory-bandwidth bound instead of compute-bound, and how does batching change that?',
+          sampleAnswer: 'Generating one token loads all model weights from HBM for just a single vector-matrix op. Batching multiple requests reuses the loaded weights across many tokens, raising arithmetic intensity.',
+          nailed: ['Weight streaming bottleneck', 'Batching increases arithmetic intensity'],
+          missed: [],
+          newInterval: '41.0d'
+        }
+      },
+      {
+        id: 'hnsw-vector-index',
+        title: 'HNSW Vector Indexes & Recall/Latency Trade-offs',
+        domain: 'DATABASES',
+        secondaryDomain: 'AI / LLMs',
+        kind: 'Architecture',
+        maturity: 'Retained',
+        stability: 79,
+        intervalDays: 14.0,
+        nextReview: 'In 9 days',
+        due: false,
+        layer: 2,
+        delta: 'HNSW is basically a multi-layer Skip List over a proximity graph. Pre-filtering SQL WHERE clauses breaks graph connectivity unless the engine supports iterative scans.',
+        synthesis: [
+          'Upper layers contain sparse long-range links for fast coarse navigation; layer 0 is dense for fine local neighbor search.',
+          'Key tuning knobs: M (edges per node, controls memory & recall), efConstruction (build quality), efSearch (query-time recall vs latency).',
+          'Filtered vector search (e.g. WHERE tenant_id = X) degrades recall if filters are applied post-HNSW; pgvector 0.8 iterative index scans mitigate this.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'URL', title: 'pgvector 0.8 Iterative Scans Explained', date: '2026-12-01', excerpt: 'When strict WHERE filters eliminate most top-k graph neighbors, iterative scanning keeps traversing the HNSW graph until enough matching tuples are found...' },
+          { id: 'S2', type: 'HTML', title: 'pinecone-hnsw-visual-guide.html', date: '2026-11-29', excerpt: 'Like a probability skip list, entry starts at the top sparse layer and greedily descends to local minima...' }
+        ],
+        links: ['lsm-vs-btree', 'kv-cache-paged', 'llm-evals'],
+        questionId: 'q-pgvector',
+        drill: {
+          prompt: 'Why does combining a selective SQL WHERE filter with an HNSW index often return fewer than K results or poor recall?',
+          sampleAnswer: 'HNSW finds the top-K closest vectors globally first; if post-filtering drops 95% of them for failing the WHERE clause, you are left with almost nothing unless the engine continues scanning.',
+          nailed: ['Post-filtering attrition', 'Need for iterative scan / pre-filtering'],
+          missed: [],
+          newInterval: '26.0d'
+        }
+      },
+      {
+        id: 'llm-evals',
+        title: 'LLM Eval Harnesses & Error Analysis',
+        domain: 'AI / LLMs',
+        secondaryDomain: 'BACKEND',
+        kind: 'Architecture',
+        maturity: 'Applied',
+        stability: 68,
+        intervalDays: 10.0,
+        nextReview: 'In 4 days',
+        due: false,
+        layer: 2,
+        delta: 'Stop writing generic 1–5 Likert LLM-as-a-judge scores. Start by reading 50 real failure traces, label binary pass/fail failure modes, and build deterministic checks first.',
+        synthesis: [
+          'Level 1: Deterministic unit checks (JSON validity, tool call schema, latency, forbidden tokens) run on every commit.',
+          'Level 2: Domain-specific binary LLM judges calibrated against human-labeled golden traces (measure TPR/TNR, not vibes).',
+          'Error analysis precedes eval design — taxonomy of real user failure modes beats generic benchmark suites.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'URL', title: 'Hamel Husain — Your AI Product Needs Evals', date: '2026-12-02', excerpt: 'Critique-shadowing and looking at your data is the highest-leverage activity in AI engineering...' },
+          { id: 'S2', type: 'CHAT', title: 'Claude Code review: Eval rubric for RAG citations', date: '2026-12-08', excerpt: 'Split faithfulness check into atomic claim extraction + binary entailment against retrieved chunks.' }
+        ],
+        links: ['hnsw-vector-index', 'speculative-decoding'],
+        questionId: 'q-evals',
+        drill: {
+          prompt: 'Why are binary pass/fail LLM judges usually better than 1–5 scoring rubrics in production evals?',
+          sampleAnswer: 'Binary decisions force crisp failure-mode definitions, yield much higher inter-annotator agreement with humans, and make regression thresholds unambiguous.',
+          nailed: ['Crisper calibration & human alignment'],
+          missed: [],
+          newInterval: '19.5d'
+        }
+      },
+      {
+        id: 'speculative-decoding',
+        title: 'Speculative Decoding & Verification Guarantees',
+        domain: 'AI / LLMs',
+        secondaryDomain: null,
+        kind: 'Mental Model',
+        maturity: 'Captured',
+        stability: 26,
+        intervalDays: 1.5,
+        nextReview: 'Due today',
+        due: true,
+        layer: 2,
+        delta: 'A tiny draft model guesses 5 tokens cheaply, and the big model verifies all 5 in ONE parallel forward pass — mathematically preserving the exact output distribution!',
+        synthesis: [
+          'Exploits the fact that verifying K tokens in parallel costs nearly the same latency as generating 1 token (memory-bandwidth bound).',
+          'Rejection sampling accepts tokens where draft probability matches target model, guaranteeing zero quality degradation.',
+          'Works best on predictable/structured domains like code completion and summarization (high acceptance rate).'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'speculative-decoding-explained.html', date: '2026-12-11', excerpt: 'Because decoding is bottlenecked by moving model weights from HBM, passing 5 draft tokens at once utilizes otherwise idle GPU compute...' }
+        ],
+        links: ['kv-cache-paged', 'llm-evals'],
+        questionId: 'q-evals',
+        drill: {
+          prompt: 'How can speculative decoding speed up a large LLM by 2–3× without degrading its output distribution?',
+          sampleAnswer: 'A small fast draft model proposes multiple candidate tokens sequentially, and the large target model evaluates all of them in a single parallel forward pass—which is nearly free because decode is memory-bandwidth bound. Modified rejection sampling guarantees identical output probabilities.',
+          nailed: [
+            'Draft sequentially + verify K tokens in one parallel forward pass',
+            'Linked speedup to memory-bandwidth headroom during decode',
+            'Mentioned rejection sampling preserves exact distribution'
+          ],
+          missed: [
+            'Worth noting when it fails: high-entropy creative tasks have low draft acceptance rates and can add overhead.'
+          ],
+          newInterval: '6.5d'
+        }
+      },
+      {
+        id: 'idempotent-queues',
+        title: 'Idempotent Background Jobs & Outbox Pattern',
+        domain: 'BACKEND',
+        secondaryDomain: 'DATABASES',
+        kind: 'Architecture',
+        maturity: 'Applied',
+        stability: 84,
+        intervalDays: 16.0,
+        nextReview: 'In 11 days',
+        due: false,
+        layer: 2,
+        delta: 'Dual-writing to Postgres + Redis/SQS will eventually diverge on crash. Transactional Outbox keeps state and event atomic inside one DB commit.',
+        synthesis: [
+          'Write the business state change and an outbox_events row in the exact same ACID database transaction.',
+          'A relay worker polls (or tails WAL) to publish outbox rows to the queue, delivering at-least-once.',
+          'Consumers enforce idempotency via unique idempotency keys or natural state-machine guards.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'URL', title: 'Stripe Engineering — Designing Robust Idempotent APIs', date: '2026-11-26', excerpt: 'Networks fail after the server commits but before the response reaches the client; idempotency keys turn retries from hazards into safe operations...' },
+          { id: 'S2', type: 'CHAT', title: 'Antigravity: Postgres SKIP LOCKED vs dedicated queue', date: '2026-12-05', excerpt: 'For <1k jobs/sec, a Postgres job table with SELECT FOR UPDATE SKIP LOCKED avoids extra infra while giving transactional outbox for free.' }
+        ],
+        links: ['wal-durability', 'backpressure-shedding', 'pgbouncer-pooling'],
+        questionId: 'q-jobs',
+        drill: null
+      },
+      {
+        id: 'backpressure-shedding',
+        title: 'Backpressure, Bounded Queues & Load Shedding',
+        domain: 'SYSTEMS',
+        secondaryDomain: 'BACKEND',
+        kind: 'Mental Model',
+        maturity: 'Synthesized',
+        stability: 52,
+        intervalDays: 6.0,
+        nextReview: 'In 2 days',
+        due: false,
+        layer: 1,
+        delta: 'Unbounded queues do not absorb traffic spikes — they turn brief spikes into cascading OOM crashes and retry storms where every request times out after doing wasted work.',
+        synthesis: [
+          'Prefer bounded queues with fast 429/503 rejection (shed load early) over unbounded buffers that hide latency buildup.',
+          'LIFO (Last-In-First-Out) queue shedding during overload maximizes goodput because the newest request still has caller budget left.',
+          'Pair retries with exponential backoff + jitter + retry budgets to prevent synchronized retry storms.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'HTML', title: 'aws-builders-library-overload.html', date: '2026-12-01', excerpt: 'When a service queue grows beyond the client timeout, every request served from the head of the queue is already abandoned by the caller...' }
+        ],
+        links: ['idempotent-queues', 'pgbouncer-pooling'],
+        questionId: 'q-jobs',
+        drill: null
+      },
+      {
+        id: 'pgbouncer-pooling',
+        title: 'PgBouncer Transaction vs Session Pooling',
+        domain: 'BACKEND',
+        secondaryDomain: 'DATABASES',
+        kind: 'Reference',
+        maturity: 'Applied',
+        stability: null,
+        intervalDays: null,
+        nextReview: 'Reference (No drill)',
+        due: false,
+        layer: 2,
+        delta: 'Transaction pooling multiplexes 1000 app connections onto 30 Postgres backends, but silently breaks session-level prepared statements and LISTEN/NOTIFY unless configured carefully.',
+        synthesis: [
+          'Session pooling: 1:1 until client disconnects — safe for all Postgres features, low multiplexing.',
+          'Transaction pooling: connection returns to pool after each transaction — massive scale boost; PgBouncer 1.21+ adds protocol-level prepared statement support.',
+          'Watch out for SET LOCAL vs SET (session) parameters leaking across transactions.'
+        ],
+        nuance: null,
+        sources: [
+          { id: 'S1', type: 'URL', title: 'PgBouncer 1.21 Prepared Statements in Transaction Mode', date: '2026-12-06', excerpt: 'Set max_prepared_statements > 0 to track client prepared statements safely across pooled server connections...' }
+        ],
+        links: ['postgres-mvcc', 'idempotent-queues', 'backpressure-shedding'],
+        questionId: 'q-jobs',
+        drill: null
+      }
+    ];
+
+    const OPEN_QUESTIONS = [
+      {
+        id: 'q-pgvector',
+        title: 'When should a Postgres app stick with pgvector vs. add a dedicated vector DB?',
+        domain: 'DATABASES ↔ AI',
+        confidence: 78,
+        workingAnswer: 'Stay on Postgres + pgvector (HNSW + iterative scans) up to ~5–10M embeddings when transactional joins, tenant RLS, and metadata filtering matter more than raw cross-shard vector throughput. Watch heap bloat / vacuum overhead if embeddings update frequently.',
+        evidence: ['hnsw-vector-index', 'postgres-mvcc', 'lsm-vs-btree']
+      },
+      {
+        id: 'q-jobs',
+        title: 'How do I design reliable, idempotent background jobs without losing tasks on crash?',
+        domain: 'BACKEND',
+        confidence: 86,
+        workingAnswer: 'Use the Transactional Outbox pattern inside Postgres (or a SKIP LOCKED job table for moderate scale), enforce consumer idempotency keys, bound queue depth with explicit backpressure, and pool worker DB connections via PgBouncer.',
+        evidence: ['idempotent-queues', 'wal-durability', 'backpressure-shedding', 'pgbouncer-pooling']
+      },
+      {
+        id: 'q-evals',
+        title: 'How do production AI teams run evals that catch silent regressions without slowing shipping?',
+        domain: 'AI / LLMs',
+        confidence: 58,
+        workingAnswer: 'Split into fast deterministic checks on every PR + calibrated binary LLM judges mined from real failure traces. Still collecting notes on online production sampling & latency/cost regression gates.',
+        evidence: ['llm-evals', 'kv-cache-paged', 'speculative-decoding']
+      }
+    ];
+
+    const MCP_EVENTS = [
+      { agent: 'Claude Code', action: 'kb_get_context("PgBouncer transaction pooling")', detail: 'Resurfaced your note while editing src/db/pool.ts', time: '14m ago' },
+      { agent: 'Antigravity', action: 'kb_ingest("speculative-decoding-explained.html")', detail: 'Created concept + linked KV Cache + generated 1 FSRS drill', time: '2h ago' },
+      { agent: 'Claude Desktop', action: 'kb_search("LLM eval binary judge")', detail: 'Bridged explanation from your Hamel Husain takeaway', time: 'Yesterday' }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const state = {
+      theme: 'dark',
+      view: 'radar', // radar | wiki | graph | recall | questions
+      domainFilter: 'ALL',
+      sortMode: 'decay', // decay | sources
+      selectedConceptId: 'lsm-vs-btree',
+      wikiTab: 'compiled', // compiled | raw
+      graphDomain: 'ALL',
+      graphSelectedId: 'hnsw-vector-index',
+      recallQueue: CONCEPTS.filter(c => c.due && c.drill).map(c => c.id),
+      recallIndex: 0,
+      recallAnswer: '',
+      recallGraded: false,
+      completedRecalls: new Set(),
+      ingestMode: 'html'
+    };
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function getConcept(id) {
+      return CONCEPTS.find(c => c.id === id) || CONCEPTS[0];
+    }
+
+    function stabilityMeta(c) {
+      if (c.stability === null) {
+        return { label: 'REFERENCE', color: 'var(--kb-blue)', bg: 'var(--kb-blue-soft)', pct: 100 };
+      }
+      if (c.stability < 45) {
+        return { label: 'DECAYING', color: 'var(--kb-accent)', bg: 'var(--kb-accent-soft)', pct: c.stability };
+      }
+      if (c.stability < 72) {
+        return { label: 'COOLING', color: 'var(--kb-amber)', bg: 'var(--kb-amber-soft)', pct: c.stability };
+      }
+      return { label: 'FRESH', color: 'var(--kb-green)', bg: 'var(--kb-green-soft)', pct: c.stability };
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // NAVIGATION RENDERING
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'radar', code: '01', label: 'Mastery Radar' },
+      { id: 'wiki', code: '02', label: 'Living Wiki' },
+      { id: 'graph', code: '03', label: 'Domain DAG' },
+      { id: 'recall', code: '04', label: 'Daily Recall' },
+      { id: 'questions', code: '05', label: 'Open Questions' }
+    ];
+
+    function renderNav() {
+      const remainingDue = state.recallQueue.filter(id => !state.completedRecalls.has(id)).length;
+      document.getElementById('sidebarDueBadge').textContent = remainingDue > 0 ? `${remainingDue} DUE` : 'ALL CLEAR';
+
+      const html = NAV_ITEMS.map(item => {
+        const active = state.view === item.id;
+        const badge = item.id === 'recall' && remainingDue > 0
+          ? `<span class="kb-mono text-xs px-1.5 py-0.5 rounded font-semibold" style="background: var(--kb-accent); color: #09090b;">${remainingDue}</span>`
+          : '';
+        return `
+          <button
+            role="tab"
+            aria-selected="${active}"
+            data-nav="${item.id}"
+            class="nav-btn w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs transition-colors border"
+            style="
+              background: ${active ? 'var(--kb-surface-2)' : 'transparent'};
+              border-color: ${active ? 'var(--kb-border-strong)' : 'transparent'};
+              color: ${active ? 'var(--kb-text)' : 'var(--kb-text-2)'};
+            "
+          >
+            <span class="flex items-center gap-2.5">
+              <span class="kb-mono" style="color: ${active ? 'var(--kb-accent)' : 'var(--kb-text-3)'};">${item.code}</span>
+              <span class="${active ? 'font-semibold' : ''}">${item.label}</span>
+            </span>
+            ${badge}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('mainNav').innerHTML = html;
+      document.getElementById('mobileNavItems').innerHTML = html;
+
+      // Domains quick list
+      const domains = ['DATABASES', 'AI / LLMs', 'BACKEND', 'SYSTEMS'];
+      document.getElementById('domainQuickList').innerHTML = domains.map(d => {
+        const count = CONCEPTS.filter(c => c.domain === d).length;
+        const active = state.view === 'radar' && state.domainFilter === d;
+        return `
+          <button data-domain-jump="${d}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition-colors"
+            style="background: ${active ? 'var(--kb-surface-2)' : 'transparent'}; color: ${active ? 'var(--kb-text)' : 'var(--kb-text-2)'};">
+            <span class="kb-mono">${d}</span>
+            <span class="kb-mono" style="color: var(--kb-text-3);">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.view = btn.dataset.nav;
+          document.getElementById('mobileNavDrawer').classList.add('hidden');
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-domain-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.view = 'radar';
+          state.domainFilter = state.domainFilter === btn.dataset.domainJump ? 'ALL' : btn.dataset.domainJump;
+          render();
+        });
+      });
+    }
+
+    // =========================================================================
+    // VIEW 01: MASTERY RADAR
+    // =========================================================================
+    function renderRadar() {
+      const remainingDue = state.recallQueue.filter(id => !state.completedRecalls.has(id)).length;
+      const tracked = CONCEPTS.filter(c => c.stability !== null);
+      const avgStability = Math.round(tracked.reduce((s, c) => s + c.stability, 0) / tracked.length);
+      const totalSources = CONCEPTS.reduce((s, c) => s + c.sources.length, 0);
+
+      let list = CONCEPTS.filter(c => state.domainFilter === 'ALL' || c.domain === state.domainFilter || c.secondaryDomain === state.domainFilter);
+      if (state.sortMode === 'decay') {
+        list = [...list].sort((a, b) => (a.stability ?? 101) - (b.stability ?? 101));
+      } else {
+        list = [...list].sort((a, b) => b.sources.length - a.sources.length);
+      }
+
+      const domains = ['ALL', 'DATABASES', 'AI / LLMs', 'BACKEND', 'SYSTEMS'];
+
+      return `
+        <div class="space-y-6 max-w-6xl mx-auto">
+          <!-- Header -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div class="kb-mono text-xs uppercase tracking-widest" style="color: var(--kb-accent);">01 // MASTERY RADAR</div>
+              <h1 class="text-xl font-semibold tracking-tight mt-1">Knowledge Heatmap & Memory Freshness</h1>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="kb-mono text-xs" style="color: var(--kb-text-3);">SORT:</span>
+              <button data-sort="decay" class="kb-mono text-xs px-2.5 py-1 rounded border" style="background: ${state.sortMode === 'decay' ? 'var(--kb-surface-2)' : 'transparent'}; border-color: ${state.sortMode === 'decay' ? 'var(--kb-accent-border)' : 'var(--kb-border)'}; color: ${state.sortMode === 'decay' ? 'var(--kb-accent)' : 'var(--kb-text-2)'};">DECAY FIRST</button>
+              <button data-sort="sources" class="kb-mono text-xs px-2.5 py-1 rounded border" style="background: ${state.sortMode === 'sources' ? 'var(--kb-surface-2)' : 'transparent'}; border-color: ${state.sortMode === 'sources' ? 'var(--kb-accent-border)' : 'var(--kb-border)'}; color: ${state.sortMode === 'sources' ? 'var(--kb-accent)' : 'var(--kb-text-2)'};">MOST SOURCED</button>
+            </div>
+          </div>
+
+          <!-- Telemetry Strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="kb-card rounded-lg p-3.5">
+              <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">LIVING CONCEPTS</div>
+              <div class="mt-1.5 flex items-baseline justify-between">
+                <span class="kb-mono text-2xl font-semibold">${CONCEPTS.length}</span>
+                <span class="kb-mono text-xs" style="color: var(--kb-text-2);">${totalSources} sources merged</span>
+              </div>
+            </div>
+            <div class="kb-card rounded-lg p-3.5 cursor-pointer kb-interactive" id="kpiRecallCard">
+              <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">DUE FOR FEYNMAN</div>
+              <div class="mt-1.5 flex items-baseline justify-between">
+                <span class="kb-mono text-2xl font-semibold" style="color: var(--kb-accent);">${remainingDue}</span>
+                <span class="kb-mono text-xs" style="color: var(--kb-accent);">~3 min →</span>
+              </div>
+            </div>
+            <div class="kb-card rounded-lg p-3.5">
+              <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">AVG RETENTION</div>
+              <div class="mt-1.5 flex items-baseline justify-between">
+                <span class="kb-mono text-2xl font-semibold" style="color: var(--kb-green);">${avgStability}%</span>
+                <span class="kb-mono text-xs" style="color: var(--kb-text-2);">FSRS tracked</span>
+              </div>
+            </div>
+            <div class="kb-card rounded-lg p-3.5">
+              <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">MCP RESURFACING</div>
+              <div class="mt-1.5 flex items-baseline justify-between">
+                <span class="kb-mono text-2xl font-semibold">14</span>
+                <span class="kb-mono text-xs" style="color: var(--kb-text-2);">AI hits / 7d</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Domain Filter Bar -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1">
+            ${domains.map(d => {
+              const active = state.domainFilter === d;
+              return `<button data-filter="${d}" class="kb-mono text-xs px-3 py-1.5 rounded-md border whitespace-nowrap transition-colors"
+                style="background: ${active ? 'var(--kb-accent)' : 'var(--kb-surface)'}; border-color: ${active ? 'var(--kb-accent)' : 'var(--kb-border)'}; color: ${active ? '#09090b' : 'var(--kb-text-2)'}; font-weight: ${active ? '600' : '400'};">${d}</button>`;
+            }).join('')}
+          </div>
+
+          <!-- Concept Mastery Tiles -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            ${list.map(c => {
+              const m = stabilityMeta(c);
+              const isCompleted = state.completedRecalls.has(c.id);
+              const displayPct = isCompleted ? 96 : m.pct;
+              const displayLabel = isCompleted ? 'REFRESHED' : m.label;
+              const displayColor = isCompleted ? 'var(--kb-green)' : m.color;
+              const displayBg = isCompleted ? 'var(--kb-green-soft)' : m.bg;
+
+              return `
+                <article data-open-concept="${c.id}" class="kb-card kb-interactive rounded-lg p-4 cursor-pointer flex flex-col justify-between gap-3 relative overflow-hidden">
+                  <div class="absolute top-0 left-0 right-0 h-[2px]" style="background: ${displayColor}; opacity: 0.75;"></div>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="kb-mono text-xs" style="color: var(--kb-text-3);">${c.domain}${c.secondaryDomain ? ` ↔ ${c.secondaryDomain}` : ''}</span>
+                      <span class="kb-mono text-xs px-2 py-0.5 rounded" style="background: ${displayBg}; color: ${displayColor};">${displayLabel}</span>
+                    </div>
+
+                    <h2 class="text-sm font-semibold leading-snug" style="color: var(--kb-text);">${escapeHtml(c.title)}</h2>
+
+                    <p class="text-xs leading-relaxed line-clamp-3" style="color: var(--kb-text-2);">
+                      <span class="kb-mono" style="color: var(--kb-accent);">Δ</span> ${escapeHtml(c.delta)}
+                    </p>
+                  </div>
+
+                  <div class="space-y-2 pt-2 border-t" style="border-color: var(--kb-border);">
+                    <div class="flex items-center justify-between text-xs kb-mono">
+                      <span style="color: var(--kb-text-3);">${c.kind} · ${c.sources.length} src</span>
+                      <span style="color: ${displayColor};">${c.stability === null ? 'Search-only' : `${displayPct}% · ${isCompleted ? 'Next in 11d' : c.nextReview}`}</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--kb-surface-2);">
+                      <div class="h-full rounded-full" style="width: ${displayPct}%; background: ${displayColor};"></div>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Live MCP Cross-AI Resurfacing Log -->
+          <section class="kb-card rounded-lg p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full kb-pulse" style="background: var(--kb-green);"></span>
+                <span class="kb-mono text-xs uppercase tracking-wider font-semibold">RECENT CROSS-AI MCP ACTIVITY</span>
+              </div>
+              <span class="kb-mono text-xs" style="color: var(--kb-text-3);">localhost MCP bridge</span>
+            </div>
+            <div class="divide-y" style="border-color: var(--kb-border);">
+              ${MCP_EVENTS.map(ev => `
+                <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs" style="border-color: var(--kb-border);">
+                  <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="kb-mono px-1.5 py-0.5 rounded border shrink-0" style="border-color: var(--kb-border-strong); color: var(--kb-text);">${ev.agent}</span>
+                    <code class="kb-mono truncate" style="color: var(--kb-accent);">${ev.action}</code>
+                    <span style="color: var(--kb-text-2);">— ${ev.detail}</span>
+                  </div>
+                  <span class="kb-mono shrink-0" style="color: var(--kb-text-3);">${ev.time}</span>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW 02: LIVING CONCEPT WIKI
+    // =========================================================================
+    function renderWiki() {
+      const c = getConcept(state.selectedConceptId);
+      const m = stabilityMeta(c);
+      const stages = ['Captured', 'Synthesized', 'Retained', 'Applied'];
+      const stageIdx = stages.indexOf(c.maturity);
+      const linkedQ = OPEN_QUESTIONS.find(q => q.id === c.questionId);
+
+      return `
+        <div class="max-w-6xl mx-auto grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Concept Index Strip -->
+          <div class="xl:col-span-3 space-y-2">
+            <div class="kb-mono text-xs uppercase tracking-widest" style="color: var(--kb-accent);">02 // LIVING WIKI</div>
+            <div class="kb-card rounded-lg p-2 space-y-1 max-h-[580px] overflow-y-auto kb-scroll">
+              ${CONCEPTS.map(item => {
+                const active = item.id === c.id;
+                const meta = stabilityMeta(item);
+                return `
+                  <button data-select-wiki="${item.id}" class="w-full text-left px-2.5 py-2 rounded-md border text-xs transition-colors"
+                    style="background: ${active ? 'var(--kb-surface-2)' : 'transparent'}; border-color: ${active ? 'var(--kb-accent-border)' : 'transparent'};">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-medium truncate" style="color: ${active ? 'var(--kb-text)' : 'var(--kb-text-2)'};">${escapeHtml(item.title)}</span>
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background: ${meta.color};"></span>
+                    </div>
+                    <div class="kb-mono mt-0.5 flex items-center justify-between" style="color: var(--kb-text-3);">
+                      <span>${item.domain}</span>
+                      <span>${item.sources.length} src</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Main Living Document -->
+          <div class="xl:col-span-6 space-y-4">
+            <div class="kb-card rounded-lg p-5 space-y-5">
+              <!-- Title & Mode Switch -->
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b" style="border-color: var(--kb-border);">
+                <div>
+                  <div class="kb-mono text-xs flex items-center gap-2" style="color: var(--kb-text-3);">
+                    <span>concepts/${c.id}.md</span>
+                    <span>·</span>
+                    <span style="color: ${m.color};">${c.kind.toUpperCase()}</span>
+                  </div>
+                  <h1 class="text-lg font-semibold mt-1">${escapeHtml(c.title)}</h1>
+                </div>
+                <div class="inline-flex rounded-md border p-0.5 shrink-0" style="background: var(--kb-bg); border-color: var(--kb-border);">
+                  <button data-wiki-tab="compiled" class="kb-mono text-xs px-2.5 py-1 rounded" style="background: ${state.wikiTab === 'compiled' ? 'var(--kb-surface-2)' : 'transparent'}; color: ${state.wikiTab === 'compiled' ? 'var(--kb-text)' : 'var(--kb-text-3)'};">COMPILED</button>
+                  <button data-wiki-tab="raw" class="kb-mono text-xs px-2.5 py-1 rounded" style="background: ${state.wikiTab === 'raw' ? 'var(--kb-surface-2)' : 'transparent'}; color: ${state.wikiTab === 'raw' ? 'var(--kb-text)' : 'var(--kb-text-3)'};">RAW SOURCES (${c.sources.length})</button>
+                </div>
+              </div>
+
+              ${state.wikiTab === 'compiled' ? `
+                <!-- My Take / Mental Model Delta -->
+                <div class="kb-accent-card rounded-lg p-4 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="kb-mono text-xs font-semibold uppercase tracking-wider" style="color: var(--kb-accent);">Δ MY TAKE / MENTAL MODEL DELTA</span>
+                    <span class="kb-mono text-xs" style="color: var(--kb-text-3);">Click to edit</span>
+                  </div>
+                  <div id="editableDelta" contenteditable="true" class="text-sm leading-relaxed outline-none rounded px-1 -mx-1" style="color: var(--kb-text);">${escapeHtml(c.delta)}</div>
+                </div>
+
+                <!-- Synthesized Model -->
+                <div class="space-y-3">
+                  <div class="kb-mono text-xs uppercase tracking-wider" style="color: var(--kb-text-3);">SYNTHESIZED MENTAL MODEL (MERGED FROM ${c.sources.length} SOURCES)</div>
+                  <ul class="space-y-2.5">
+                    ${c.synthesis.map((pt, i) => `
+                      <li class="flex items-start gap-2.5 text-sm leading-relaxed" style="color: var(--kb-text);">
+                        <span class="kb-mono text-xs mt-1 shrink-0" style="color: var(--kb-accent);">0${i + 1}</span>
+                        <span>${escapeHtml(pt)} <button data-wiki-tab="raw" class="kb-mono text-xs px-1.5 py-0.5 rounded ml-1" style="background: var(--kb-surface-2); color: var(--kb-text-2);">[S${Math.min(i + 1, c.sources.length)}]</button></span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+
+                <!-- Contradiction / Nuance Detection -->
+                ${c.nuance ? `
+                  <div class="rounded-lg p-4 border space-y-1.5" style="background: var(--kb-amber-soft); border-color: rgba(251, 191, 36, 0.35);">
+                    <div class="kb-mono text-xs font-semibold uppercase" style="color: var(--kb-amber);">⚡ CROSS-SOURCE NUANCE DETECTED</div>
+                    <div class="text-xs font-semibold" style="color: var(--kb-text);">${escapeHtml(c.nuance.title)}</div>
+                    <p class="text-xs leading-relaxed" style="color: var(--kb-text-2);">${escapeHtml(c.nuance.detail)}</p>
+                  </div>
+                ` : ''}
+              ` : `
+                <!-- Raw Sources / Saved HTML Reader -->
+                <div class="space-y-3">
+                  <div class="kb-mono text-xs uppercase tracking-wider" style="color: var(--kb-text-3);">IMMUTABLE SOURCE ARCHIVE (LOCAL HTML / URL / CHAT SNAPSHOTS)</div>
+                  ${c.sources.map(src => `
+                    <div class="kb-card-2 rounded-lg p-4 space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="kb-mono text-xs px-1.5 py-0.5 rounded font-semibold" style="background: var(--kb-accent-soft); color: var(--kb-accent);">${src.id}</span>
+                          <span class="kb-mono text-xs px-1.5 py-0.5 rounded border" style="border-color: var(--kb-border-strong); color: var(--kb-text-2);">${src.type}</span>
+                          <span class="text-sm font-medium">${escapeHtml(src.title)}</span>
+                        </div>
+                        <span class="kb-mono text-xs" style="color: var(--kb-text-3);">${src.date}</span>
+                      </div>
+                      <blockquote class="text-xs leading-relaxed pl-3 border-l-2" style="border-color: var(--kb-accent); color: var(--kb-text-2);">
+                        "${escapeHtml(src.excerpt)}"
+                      </blockquote>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Right Metadata & Graph Rail -->
+          <div class="xl:col-span-3 space-y-4">
+            <!-- Bloom Maturity -->
+            <div class="kb-card rounded-lg p-4 space-y-3">
+              <div class="kb-mono text-xs uppercase tracking-wider" style="color: var(--kb-text-3);">MATURITY LEVEL</div>
+              <div class="space-y-1.5">
+                ${stages.map((st, idx) => `
+                  <div class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded border"
+                    style="background: ${idx <= stageIdx ? 'var(--kb-surface-2)' : 'transparent'}; border-color: ${idx === stageIdx ? 'var(--kb-accent-border)' : 'var(--kb-border)'}; color: ${idx <= stageIdx ? 'var(--kb-text)' : 'var(--kb-text-3)'};">
+                    <span class="kb-mono">${idx + 1}. ${st}</span>
+                    <span class="kb-mono" style="color: ${idx <= stageIdx ? 'var(--kb-accent)' : 'var(--kb-text-3)'};">${idx <= stageIdx ? '●' : '○'}</span>
+                  </div>
+                `).join('')}
+              </div>
+              ${c.drill ? `
+                <button id="drillThisConceptBtn" class="w-full py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+                  DRILL THIS CONCEPT →
+                </button>
+              ` : `
+                <div class="kb-mono text-xs text-center py-1.5 rounded border" style="border-color: var(--kb-border); color: var(--kb-text-3);">Reference note · Search-only</div>
+              `}
+            </div>
+
+            <!-- Linked Concepts -->
+            <div class="kb-card rounded-lg p-4 space-y-2.5">
+              <div class="kb-mono text-xs uppercase tracking-wider" style="color: var(--kb-text-3);">LINKED CONCEPTS</div>
+              <div class="flex flex-col gap-1.5">
+                ${c.links.map(lid => {
+                  const target = getConcept(lid);
+                  return `
+                    <button data-select-wiki="${target.id}" class="text-left px-2.5 py-2 rounded border text-xs kb-interactive" style="border-color: var(--kb-border);">
+                      <div class="font-medium truncate">[[${escapeHtml(target.title)}]]</div>
+                      <div class="kb-mono mt-0.5" style="color: var(--kb-text-3);">${target.domain}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Linked Open Question -->
+            ${linkedQ ? `
+              <div class="kb-card rounded-lg p-4 space-y-2">
+                <div class="kb-mono text-xs uppercase tracking-wider" style="color: var(--kb-text-3);">SUPPORTS OPEN QUESTION</div>
+                <p class="text-xs leading-relaxed font-medium">${escapeHtml(linkedQ.title)}</p>
+                <button id="jumpToQuestionsBtn" class="kb-mono text-xs" style="color: var(--kb-accent);">View evidence board →</button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW 03: FOCUSED LAYERED DOMAIN DAG (No Hairball!)
+    // =========================================================================
+    function renderGraph() {
+      const selected = getConcept(state.graphSelectedId);
+      const domains = ['ALL', 'DATABASES', 'AI / LLMs', 'BACKEND', 'SYSTEMS'];
+
+      // Fixed clean layered coordinates (Foundations -> Internals -> Applied)
+      const positions = {
+        'wal-durability':        { x: 115, y: 105 },
+        'lsm-vs-btree':          { x: 115, y: 260 },
+        'postgres-mvcc':         { x: 380, y: 95 },
+        'backpressure-shedding': { x: 380, y: 215 },
+        'kv-cache-paged':        { x: 380, y: 340 },
+        'idempotent-queues':     { x: 655, y: 80 },
+        'pgbouncer-pooling':     { x: 655, y: 175 },
+        'hnsw-vector-index':     { x: 655, y: 270 },
+        'llm-evals':             { x: 655, y: 365 },
+        'speculative-decoding':  { x: 655, y: 455 }
+      };
+
+      const edges = [
+        { from: 'wal-durability', to: 'postgres-mvcc', bridge: false },
+        { from: 'wal-durability', to: 'lsm-vs-btree', bridge: false },
+        { from: 'wal-durability', to: 'idempotent-queues', bridge: true },
+        { from: 'lsm-vs-btree', to: 'hnsw-vector-index', bridge: true },
+        { from: 'postgres-mvcc', to: 'pgbouncer-pooling', bridge: true },
+        { from: 'backpressure-shedding', to: 'idempotent-queues', bridge: false },
+        { from: 'backpressure-shedding', to: 'pgbouncer-pooling', bridge: false },
+        { from: 'kv-cache-paged', to: 'hnsw-vector-index', bridge: true },
+        { from: 'kv-cache-paged', to: 'speculative-decoding', bridge: false },
+        { from: 'hnsw-vector-index', to: 'llm-evals', bridge: false }
+      ];
+
+      const isVisible = (c) => state.graphDomain === 'ALL' || c.domain === state.graphDomain || c.secondaryDomain === state.graphDomain;
+
+      return `
+        <div class="max-w-6xl mx-auto space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div class="kb-mono text-xs uppercase tracking-widest" style="color: var(--kb-accent);">03 // FOCUSED DOMAIN DAG</div>
+              <h1 class="text-xl font-semibold tracking-tight mt-1">Foundational → Applied Mental Model Map</h1>
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              ${domains.map(d => {
+                const active = state.graphDomain === d;
+                return `<button data-graph-domain="${d}" class="kb-mono text-xs px-2.5 py-1 rounded border whitespace-nowrap"
+                  style="background: ${active ? 'var(--kb-accent)' : 'var(--kb-surface)'}; border-color: ${active ? 'var(--kb-accent)' : 'var(--kb-border)'}; color: ${active ? '#09090b' : 'var(--kb-text-2)'}; font-weight: ${active ? '600' : '400'};">${d}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <!-- SVG Layered DAG -->
+            <div class="xl:col-span-8 kb-card rounded-lg p-4 overflow-x-auto">
+              <div class="flex items-center justify-between text-xs kb-mono mb-3" style="color: var(--kb-text-3);">
+                <span>CLICK ANY NODE TO INSPECT</span>
+                <span class="flex items-center gap-3">
+                  <span>── dependency</span>
+                  <span style="color: var(--kb-accent);">- - cross-domain bridge</span>
+                </span>
+              </div>
+
+              <svg viewBox="0 0 800 510" class="w-full min-w-[640px] h-auto select-none">
+                <!-- Layer Column Headers -->
+                <text x="115" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">01 FOUNDATIONS</text>
+                <text x="380" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">02 INTERNALS</text>
+                <text x="655" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">03 APPLIED PATTERNS</text>
+                <line x1="248" y1="42" x2="248" y2="490" stroke="var(--kb-border)" stroke-dasharray="3 4" />
+                <line x1="518" y1="42" x2="518" y2="490" stroke="var(--kb-border)" stroke-dasharray="3 4" />
+
+                <!-- Edges -->
+                ${edges.map(e => {
+                  const p1 = positions[e.from];
+                  const p2 = positions[e.to];
+                  const c1 = getConcept(e.from);
+                  const c2 = getConcept(e.to);
+                  const dim = !(isVisible(c1) && isVisible(c2));
+                  const highlight = e.from === selected.id || e.to === selected.id;
+                  const midX = (p1.x + p2.x) / 2;
+                  const stroke = e.bridge ? 'var(--kb-accent)' : (highlight ? 'var(--kb-text)' : 'var(--kb-border-strong)');
+                  return `
+                    <path
+                      d="M ${p1.x + 92} ${p1.y} C ${midX} ${p1.y}, ${midX} ${p2.y}, ${p2.x - 92} ${p2.y}"
+                      fill="none"
+                      stroke="${stroke}"
+                      stroke-width="${highlight ? 2.2 : 1.3}"
+                      stroke-dasharray="${e.bridge ? '5 4' : ''}"
+                      opacity="${dim ? 0.16 : (highlight ? 1 : 0.72)}"
+                    />
+                  `;
+                }).join('')}
+
+                <!-- Nodes -->
+                ${CONCEPTS.map(c => {
+                  const p = positions[c.id];
+                  const m = stabilityMeta(c);
+                  const vis = isVisible(c);
+                  const active = c.id === selected.id;
+                  const shortTitle = c.title.length > 21 ? c.title.slice(0, 20) + '…' : c.title;
+                  return `
+                    <g data-graph-node="${c.id}" class="cursor-pointer" opacity="${vis ? 1 : 0.22}">
+                      <rect
+                        x="${p.x - 94}" y="${p.y - 28}" width="188" height="56" rx="8"
+                        fill="${active ? 'var(--kb-surface-hover)' : 'var(--kb-surface-2)'}"
+                        stroke="${active ? 'var(--kb-accent)' : 'var(--kb-border-strong)'}"
+                        stroke-width="${active ? 2 : 1}"
+                      />
+                      <circle cx="${p.x - 78}" cy="${p.y - 9}" r="4.5" fill="${m.color}" />
+                      <text x="${p.x - 66}" y="${p.y - 5}" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">${c.domain}</text>
+                      <text x="${p.x - 82}" y="${p.y + 15}" fill="var(--kb-text)" font-family="-apple-system, sans-serif" font-size="12" font-weight="600">${escapeHtml(shortTitle)}</text>
+                    </g>
+                  `;
+                }).join('')}
+              </svg>
+            </div>
+
+            <!-- Selected Node Inspector -->
+            <div class="xl:col-span-4 kb-card rounded-lg p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <span class="kb-mono text-xs" style="color: var(--kb-accent);">${selected.domain}${selected.secondaryDomain ? ` ↔ ${selected.secondaryDomain}` : ''}</span>
+                  <span class="kb-mono text-xs px-2 py-0.5 rounded" style="background: ${stabilityMeta(selected).bg}; color: ${stabilityMeta(selected).color};">${stabilityMeta(selected).label}</span>
+                </div>
+                <h2 class="text-base font-semibold">${escapeHtml(selected.title)}</h2>
+                <div class="kb-accent-card rounded-lg p-3 text-xs leading-relaxed">
+                  <span class="kb-mono font-semibold" style="color: var(--kb-accent);">Δ MY TAKE: </span>
+                  <span>${escapeHtml(selected.delta)}</span>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">KEY POINTS</div>
+                  ${selected.synthesis.slice(0, 2).map(s => `<p class="text-xs leading-relaxed" style="color: var(--kb-text-2);">• ${escapeHtml(s)}</p>`).join('')}
+                </div>
+              </div>
+
+              <button data-open-concept="${selected.id}" class="w-full py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+                OPEN IN LIVING WIKI →
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW 04: DAILY RECALL (FSRS + FEYNMAN GRADER)
+    // =========================================================================
+    function renderRecall() {
+      const dueIds = state.recallQueue;
+      const currentId = dueIds[state.recallIndex % dueIds.length];
+      const c = getConcept(currentId);
+      const doneCount = state.completedRecalls.size;
+      const allDone = doneCount >= dueIds.length && !state.recallGraded;
+
+      if (allDone) {
+        return `
+          <div class="max-w-2xl mx-auto py-12 text-center space-y-4">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl kb-mono text-lg font-bold" style="background: var(--kb-green-soft); color: var(--kb-green); border: 1px solid rgba(52,211,153,0.35);">✓</div>
+            <h1 class="text-xl font-semibold">Daily Recall Complete</h1>
+            <p class="text-sm" style="color: var(--kb-text-2);">All ${dueIds.length} decaying mental models have been re-tested and scheduled via FSRS. Your average retention jumped to 84%.</p>
+            <div class="flex justify-center gap-3 pt-2">
+              <button id="resetRecallBtn" class="px-4 py-2 rounded-md border kb-mono text-xs kb-interactive" style="border-color: var(--kb-border-strong);">REPLAY DEMO DRILL</button>
+              <button data-nav-go="radar" class="px-4 py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">BACK TO RADAR</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="max-w-3xl mx-auto space-y-5">
+          <div class="flex items-end justify-between gap-3">
+            <div>
+              <div class="kb-mono text-xs uppercase tracking-widest" style="color: var(--kb-accent);">04 // FSRS + FEYNMAN DAILY RECALL</div>
+              <h1 class="text-xl font-semibold tracking-tight mt-1">Explain From Memory — No Trivia</h1>
+            </div>
+            <span class="kb-mono text-xs px-2.5 py-1 rounded border" style="border-color: var(--kb-border); color: var(--kb-text-2);">CARD ${state.recallIndex + 1} / ${dueIds.length}</span>
+          </div>
+
+          <div class="kb-card rounded-xl p-5 sm:p-6 space-y-5">
+            <!-- Concept Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--kb-border);">
+              <div class="flex items-center gap-2">
+                <span class="kb-mono text-xs px-2 py-0.5 rounded" style="background: var(--kb-accent-soft); color: var(--kb-accent);">${c.domain}</span>
+                <span class="text-sm font-semibold">${escapeHtml(c.title)}</span>
+              </div>
+              <span class="kb-mono text-xs" style="color: var(--kb-text-3);">Stability: ${c.stability}% · Interval: ${c.intervalDays}d</span>
+            </div>
+
+            <!-- Conceptual Question -->
+            <div class="space-y-2">
+              <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">CONCEPTUAL PROMPT</div>
+              <p class="text-base font-medium leading-relaxed">${escapeHtml(c.drill.prompt)}</p>
+            </div>
+
+            <!-- Answer Box -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="recallTextarea" class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">YOUR 2-SENTENCE EXPLANATION</label>
+                <button id="fillSampleBtn" class="kb-mono text-xs underline" style="color: var(--kb-accent);">Fill sample answer</button>
+              </div>
+              <textarea id="recallTextarea" rows="4" placeholder="Type your rough explanation from memory — the in-app LLM grades conceptual understanding, not exact wording..." class="w-full rounded-lg border p-3 text-sm outline-none resize-none" style="background: var(--kb-bg); border-color: var(--kb-border-strong); color: var(--kb-text);">${escapeHtml(state.recallAnswer)}</textarea>
+            </div>
+
+            ${!state.recallGraded ? `
+              <div class="flex items-center justify-between gap-3">
+                <span class="kb-mono text-xs" style="color: var(--kb-text-3);">Graded locally via In-App LLM</span>
+                <button id="gradeRecallBtn" class="px-4 py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+                  EVALUATE EXPLANATION →
+                </button>
+              </div>
+            ` : `
+              <!-- Feynman Evaluation Result -->
+              <div class="space-y-3 pt-2 border-t" style="border-color: var(--kb-border);">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div class="rounded-lg p-3.5 border space-y-2" style="background: var(--kb-green-soft); border-color: rgba(52,211,153,0.3);">
+                    <div class="kb-mono text-xs font-semibold" style="color: var(--kb-green);">✓ WHAT YOU NAILED</div>
+                    <ul class="space-y-1 text-xs" style="color: var(--kb-text);">
+                      ${c.drill.nailed.map(n => `<li>• ${escapeHtml(n)}</li>`).join('')}
+                    </ul>
+                  </div>
+                  <div class="rounded-lg p-3.5 border space-y-2" style="background: var(--kb-accent-soft); border-color: var(--kb-accent-border);">
+                    <div class="kb-mono text-xs font-semibold" style="color: var(--kb-accent);">△ SHARPENER / EDGE CASE</div>
+                    <ul class="space-y-1 text-xs" style="color: var(--kb-text);">
+                      ${c.drill.missed.map(m => `<li>• ${escapeHtml(m)}</li>`).join('')}
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="kb-card-2 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="kb-mono text-xs">
+                    <span style="color: var(--kb-text-3);">FSRS SCHEDULE UPDATED:</span>
+                    <span class="ml-2 font-semibold" style="color: var(--kb-green);">${c.intervalDays}d → ${c.drill.newInterval}</span>
+                  </div>
+                  <button id="nextRecallBtn" class="px-4 py-1.5 rounded kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+                    ${state.recallIndex + 1 < dueIds.length ? 'NEXT DUE CARD →' : 'FINISH SESSION ✓'}
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW 05: OPEN QUESTIONS BOARD
+    // =========================================================================
+    function renderQuestions() {
+      return `
+        <div class="max-w-5xl mx-auto space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div class="kb-mono text-xs uppercase tracking-widest" style="color: var(--kb-accent);">05 // OPEN QUESTIONS</div>
+              <h1 class="text-xl font-semibold tracking-tight mt-1">Turn Passive Reading Into Active Problem-Solving</h1>
+            </div>
+            <button id="addQuestionToggle" class="kb-mono text-xs px-3 py-1.5 rounded-md border kb-interactive" style="border-color: var(--kb-border-strong); color: var(--kb-text);">
+              + NEW QUESTION
+            </button>
+          </div>
+
+          <div id="newQuestionBox" class="hidden kb-card rounded-lg p-4 space-y-3">
+            <div class="kb-mono text-xs" style="color: var(--kb-accent);">ADD AN ACTIVE LEARNING QUESTION (FUTURE INGESTIONS AUTO-LINK AS EVIDENCE)</div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="newQuestionInput" type="text" placeholder="e.g., How do distributed consensus protocols handle network partitions?" class="flex-1 px-3 py-2 rounded border text-sm outline-none" style="background: var(--kb-bg); border-color: var(--kb-border-strong); color: var(--kb-text);" />
+              <button id="saveQuestionBtn" class="px-4 py-2 rounded kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">ADD</button>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            ${OPEN_QUESTIONS.map((q, idx) => `
+              <article class="kb-card rounded-xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="kb-mono text-xs" style="color: var(--kb-text-3);">Q0${idx + 1} · ${q.domain}</div>
+                    <h2 class="text-base font-semibold">${escapeHtml(q.title)}</h2>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <div class="kb-mono text-xs" style="color: var(--kb-text-3);">CONFIDENCE</div>
+                    <div class="kb-mono text-sm font-semibold" style="color: ${q.confidence >= 75 ? 'var(--kb-green)' : 'var(--kb-accent)'};">${q.confidence}%</div>
+                  </div>
+                </div>
+
+                <div class="kb-card-2 rounded-lg p-3.5 text-sm leading-relaxed" style="color: var(--kb-text-2);">
+                  <span class="kb-mono text-xs uppercase mr-2" style="color: var(--kb-accent);">CURRENT SYNTHESIS:</span>
+                  ${escapeHtml(q.workingAnswer)}
+                </div>
+
+                <div class="space-y-2">
+                  <div class="kb-mono text-xs uppercase" style="color: var(--kb-text-3);">AUTO-LINKED EVIDENCE (${q.evidence.length})</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${q.evidence.map(cid => {
+                      const target = getConcept(cid);
+                      return `<button data-open-concept="${target.id}" class="kb-mono text-xs px-2.5 py-1 rounded border kb-interactive" style="border-color: var(--kb-border-strong); color: var(--kb-text);">[[${escapeHtml(target.title)}]]</button>`;
+                    }).join('')}
+                    ${q.evidence.length === 0 ? `<span class="kb-mono text-xs" style="color: var(--kb-text-3);">Awaiting matching articles or chats...</span>` : ''}
+                  </div>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MAIN RENDER + EVENT BINDINGS
+    // =========================================================================
+    function render() {
+      renderNav();
+      const vp = document.getElementById('viewport');
+      if (state.view === 'radar') vp.innerHTML = renderRadar();
+      else if (state.view === 'wiki') vp.innerHTML = renderWiki();
+      else if (state.view === 'graph') vp.innerHTML = renderGraph();
+      else if (state.view === 'recall') vp.innerHTML = renderRecall();
+      else if (state.view === 'questions') vp.innerHTML = renderQuestions();
+
+      bindViewportEvents();
+    }
+
+    function bindViewportEvents() {
+      // Radar filters & sort
+      document.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.addEventListener('click', () => { state.domainFilter = btn.dataset.filter; render(); });
+      });
+      document.querySelectorAll('[data-sort]').forEach(btn => {
+        btn.addEventListener('click', () => { state.sortMode = btn.dataset.sort; render(); });
+      });
+      const kpiRecall = document.getElementById('kpiRecallCard');
+      if (kpiRecall) kpiRecall.addEventListener('click', () => { state.view = 'recall'; render(); });
+
+      // Open concept in wiki
+      document.querySelectorAll('[data-open-concept]').forEach(el => {
+        el.addEventListener('click', () => {
+          state.selectedConceptId = el.dataset.openConcept;
+          state.wikiTab = 'compiled';
+          state.view = 'wiki';
+          render();
+        });
+      });
+
+      // Wiki interactions
+      document.querySelectorAll('[data-select-wiki]').forEach(el => {
+        el.addEventListener('click', () => {
+          state.selectedConceptId = el.dataset.selectWiki;
+          state.wikiTab = 'compiled';
+          render();
+        });
+      });
+      document.querySelectorAll('[data-wiki-tab]').forEach(el => {
+        el.addEventListener('click', () => {
+          state.wikiTab = el.dataset.wikiTab;
+          render();
+        });
+      });
+      const deltaEl = document.getElementById('editableDelta');
+      if (deltaEl) {
+        deltaEl.addEventListener('blur', () => {
+          getConcept(state.selectedConceptId).delta = deltaEl.textContent.trim();
+        });
+      }
+      const drillBtn = document.getElementById('drillThisConceptBtn');
+      if (drillBtn) {
+        drillBtn.addEventListener('click', () => {
+          const idx = state.recallQueue.indexOf(state.selectedConceptId);
+          if (idx >= 0) {
+            state.recallIndex = idx;
+          } else {
+            state.recallQueue.unshift(state.selectedConceptId);
+            state.recallIndex = 0;
+          }
+          state.recallAnswer = '';
+          state.recallGraded = false;
+          state.view = 'recall';
+          render();
+        });
+      }
+      const jumpQ = document.getElementById('jumpToQuestionsBtn');
+      if (jumpQ) jumpQ.addEventListener('click', () => { state.view = 'questions'; render(); });
+
+      // Graph interactions
+      document.querySelectorAll('[data-graph-domain]').forEach(btn => {
+        btn.addEventListener('click', () => { state.graphDomain = btn.dataset.graphDomain; render(); });
+      });
+      document.querySelectorAll('[data-graph-node]').forEach(node => {
+        node.addEventListener('click', () => { state.graphSelectedId = node.dataset.graphNode; render(); });
+      });
+
+      // Recall interactions
+      const ta = document.getElementById('recallTextarea');
+      if (ta) {
+        ta.addEventListener('input', () => { state.recallAnswer = ta.value; });
+      }
+      const fillBtn = document.getElementById('fillSampleBtn');
+      if (fillBtn) {
+        fillBtn.addEventListener('click', () => {
+          const c = getConcept(state.recallQueue[state.recallIndex]);
+          state.recallAnswer = c.drill.sampleAnswer;
+          render();
+        });
+      }
+      const gradeBtn = document.getElementById('gradeRecallBtn');
+      if (gradeBtn) {
+        gradeBtn.addEventListener('click', () => {
+          const c = getConcept(state.recallQueue[state.recallIndex]);
+          if (!state.recallAnswer.trim()) state.recallAnswer = c.drill.sampleAnswer;
+          state.recallGraded = true;
+          state.completedRecalls.add(c.id);
+          render();
+        });
+      }
+      const nextBtn = document.getElementById('nextRecallBtn');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          state.recallGraded = false;
+          state.recallAnswer = '';
+          if (state.recallIndex + 1 < state.recallQueue.length) {
+            state.recallIndex += 1;
+          }
+          render();
+        });
+      }
+      const resetRecall = document.getElementById('resetRecallBtn');
+      if (resetRecall) {
+        resetRecall.addEventListener('click', () => {
+          state.completedRecalls.clear();
+          state.recallIndex = 0;
+          state.recallAnswer = '';
+          state.recallGraded = false;
+          render();
+        });
+      }
+      document.querySelectorAll('[data-nav-go]').forEach(btn => {
+        btn.addEventListener('click', () => { state.view = btn.dataset.navGo; render(); });
+      });
+
+      // Questions interactions
+      const addQToggle = document.getElementById('addQuestionToggle');
+      if (addQToggle) {
+        addQToggle.addEventListener('click', () => {
+          document.getElementById('newQuestionBox').classList.toggle('hidden');
+          document.getElementById('newQuestionInput').focus();
+        });
+      }
+      const saveQ = document.getElementById('saveQuestionBtn');
+      if (saveQ) {
+        saveQ.addEventListener('click', () => {
+          const val = document.getElementById('newQuestionInput').value.trim();
+          if (!val) return;
+          OPEN_QUESTIONS.unshift({
+            id: 'q-' + Date.now(),
+            title: val,
+            domain: 'ACTIVE INQUIRY',
+            confidence: 15,
+            workingAnswer: 'New open question created. Future ingested articles and AI chats will automatically link here when relevant.',
+            evidence: []
+          });
+          render();
+        });
+      }
+    }
+
+    // =========================================================================
+    // THEME TOGGLE & GLOBAL CONTROLS
+    // =========================================================================
+    function syncTheme() {
+      ['kbApp', 'searchDialogInner', 'ingestDialogInner'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute('data-theme', state.theme);
+      });
+      document.getElementById('themeToggleBtn').textContent = state.theme === 'dark' ? 'DARK' : 'LIGHT';
+    }
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      syncTheme();
+    });
+
+    document.getElementById('sidebarStartRecall').addEventListener('click', () => {
+      state.view = 'recall';
+      render();
+    });
+
+    document.getElementById('mobileNavBtn').addEventListener('click', () => {
+      document.getElementById('mobileNavDrawer').classList.remove('hidden');
+    });
+    document.getElementById('closeMobileNavBtn').addEventListener('click', () => {
+      document.getElementById('mobileNavDrawer').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ⌘K HYBRID SEARCH DIALOG
+    // =========================================================================
+    const searchDialog = document.getElementById('searchDialog');
+    const searchInput = document.getElementById('searchInput');
+    const searchResults = document.getElementById('searchResults');
+
+    function renderSearchResults(query) {
+      const q = query.trim().toLowerCase();
+      const matches = CONCEPTS.filter(c =>
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        c.domain.toLowerCase().includes(q) ||
+        c.delta.toLowerCase().includes(q) ||
+        c.synthesis.some(s => s.toLowerCase().includes(q))
+      );
+
+      searchResults.innerHTML = matches.length ? matches.map((c, i) => `
+        <button data-search-pick="${c.id}" class="w-full text-left p-3 rounded-lg border kb-interactive flex items-start justify-between gap-3" style="background: var(--kb-surface); border-color: var(--kb-border);">
+          <div class="min-w-0">
+            <div class="text-sm font-medium truncate" style="color: var(--kb-text);">${escapeHtml(c.title)}</div>
+            <div class="text-xs truncate mt-0.5" style="color: var(--kb-text-2);">${escapeHtml(c.delta)}</div>
+          </div>
+          <div class="text-right shrink-0 kb-mono text-xs">
+            <div style="color: var(--kb-accent);">${(0.97 - i * 0.04).toFixed(2)}</div>
+            <div style="color: var(--kb-text-3);">${c.domain}</div>
+          </div>
+        </button>
+      `).join('') : `<div class="p-6 text-center kb-mono text-xs" style="color: var(--kb-text-3);">No matching concepts or sources.</div>`;
+
+      searchResults.querySelectorAll('[data-search-pick]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedConceptId = btn.dataset.searchPick;
+          state.view = 'wiki';
+          searchDialog.close();
+          render();
+        });
+      });
+    }
+
+    function openSearch() {
+      searchDialog.showModal();
+      searchInput.value = '';
+      renderSearchResults('');
+      searchInput.focus();
+    }
+
+    document.getElementById('openSearchBtn').addEventListener('click', openSearch);
+    document.getElementById('closeSearchBtn').addEventListener('click', () => searchDialog.close());
+    searchDialog.addEventListener('click', (e) => { if (e.target === searchDialog) searchDialog.close(); });
+    searchInput.addEventListener('input', () => renderSearchResults(searchInput.value));
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+      }
+    });
+
+    // =========================================================================
+    // + INGEST PIPELINE SIMULATOR
+    // =========================================================================
+    const ingestDialog = document.getElementById('ingestDialog');
+    const ingestFormArea = document.getElementById('ingestFormArea');
+    const ingestTrace = document.getElementById('ingestTrace');
+
+    function renderIngestForm() {
+      document.querySelectorAll('.ingest-mode-btn').forEach(btn => {
+        const active = btn.dataset.ingestMode === state.ingestMode;
+        btn.style.background = active ? 'var(--kb-accent)' : 'var(--kb-surface)';
+        btn.style.borderColor = active ? 'var(--kb-accent)' : 'var(--kb-border)';
+        btn.style.color = active ? '#09090b' : 'var(--kb-text-2)';
+      });
+
+      ingestTrace.classList.add('hidden');
+      ingestTrace.innerHTML = '';
+
+      if (state.ingestMode === 'html') {
+        ingestFormArea.innerHTML = `
+          <div class="kb-card-2 rounded-lg p-3.5 border-dashed border text-xs space-y-2" style="border-color: var(--kb-border-strong);">
+            <div class="kb-mono" style="color: var(--kb-text-3);">SOURCE INPUT</div>
+            <input id="ingestSourceInput" type="text" value="https://www.postgresql.org/docs/current/routine-vacuuming.html (or drop .html)" class="w-full px-3 py-2 rounded border text-xs kb-mono outline-none" style="background: var(--kb-bg); border-color: var(--kb-border); color: var(--kb-text);" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="kb-mono text-xs" style="color: var(--kb-accent);">OPTIONAL: WHAT CLICKED OR SURPRISED YOU? (Δ)</label>
+            <input id="ingestDeltaInput" type="text" value="Transaction ID wraparound happens after 2B writes unless vacuum freezes old tuples!" class="w-full px-3 py-2 rounded border text-xs outline-none" style="background: var(--kb-bg); border-color: var(--kb-border-strong); color: var(--kb-text);" />
+          </div>
+          <div class="flex justify-end">
+            <button id="runIngestSimBtn" class="px-4 py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+              RUN IN-APP LLM PIPELINE →
+            </button>
+          </div>
+        `;
+      } else {
+        ingestFormArea.innerHTML = `
+          <div class="kb-card rounded-lg p-4 space-y-2.5 text-xs">
+            <div class="kb-mono" style="color: var(--kb-text-3);">HOW IT WORKS FROM CLAUDE / ANTIGRAVITY / CLAUDE CODE</div>
+            <p class="leading-relaxed" style="color: var(--kb-text-2);">Just say in any MCP-connected AI chat: <span style="color: var(--kb-text);">"I liked this article / HTML file — save it to my KB"</span>. The host AI calls your local MCP tool directly:</p>
+            <pre class="p-3 rounded border overflow-x-auto kb-mono" style="background: var(--kb-bg); border-color: var(--kb-border); color: var(--kb-accent);">kb_ingest({
+  source_path: "~/Downloads/vacuum-internals.html",
+  user_take: "XID wraparound needs tuple freezing",
+  domains: ["DATABASES"]
+})</pre>
+            <div class="flex justify-end">
+              <button id="runIngestSimBtn" class="px-4 py-2 rounded-md kb-mono text-xs font-semibold" style="background: var(--kb-accent); color: #09090b;">
+                SIMULATE MCP CALL →
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById('runIngestSimBtn').addEventListener('click', () => {
+        ingestTrace.classList.remove('hidden');
+        ingestTrace.innerHTML = `
+          <div style="color: var(--kb-text-3);">$ foundry-ingest --merge-wiki --fsrs</div>
+          <div style="color: var(--kb-green);">✓ Saved immutable snapshot → sources/2026-12-13-routine-vacuuming.html</div>
+          <div style="color: var(--kb-green);">✓ Matched existing Living Concept → concepts/postgres-mvcc.md (similarity 0.91)</div>
+          <div style="color: var(--kb-accent);">Δ Appended your takeaway + merged XID freeze nuance into concept wiki</div>
+          <div style="color: var(--kb-green);">✓ Generated 1 conceptual FSRS drill &amp; linked to Open Question Q01</div>
+          <div style="color: var(--kb-text-2);">✓ Git auto-committed &amp; SQLite + local embeddings refreshed (140ms)</div>
+        `;
+      });
+    }
+
+    document.getElementById('openIngestBtn').addEventListener('click', () => {
+      renderIngestForm();
+      ingestDialog.showModal();
+    });
+    document.getElementById('closeIngestBtn').addEventListener('click', () => ingestDialog.close());
+    ingestDialog.addEventListener('click', (e) => { if (e.target === ingestDialog) ingestDialog.close(); });
+    document.querySelectorAll('.ingest-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.ingestMode = btn.dataset.ingestMode;
+        renderIngestForm();
+      });
+    });
+
+    // Initial boot
+    syncTheme();
+    render();
+  </script>
+</body>
+</html>

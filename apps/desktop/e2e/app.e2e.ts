@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import { heuristicIngestResponder, logActivity, type ChatMessage } from '@foundry/core';
+import { heuristicResponder, logActivity, type ChatMessage } from '@foundry/core';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
 import { startMockOpenAi } from '../../../packages/core/test/mockOpenAiServer.js';
 
@@ -28,7 +28,7 @@ mkdirSync(shotsDir, { recursive: true });
 
 const mock = await startMockOpenAi({
   models: ['mock-chat', 'mock-embed'],
-  reply: (body) => heuristicIngestResponder(body.messages as ChatMessage[]),
+  reply: (body) => heuristicResponder(body.messages as ChatMessage[]),
   dims: 16
 });
 
@@ -181,11 +181,88 @@ try {
     await page.click('[data-testid="theme-toggle"]');
   });
 
+  await step('03 DAG: deterministic layered graph, bridges, domain focus, inspector', async () => {
+    await page.click('[data-nav="graph"]');
+    await page.waitForSelector('[data-testid="dag-svg"] [data-graph-node]', { timeout: 10_000 });
+    const nodes = await page.locator('[data-graph-node]').count();
+    assert.ok(nodes >= 10, `expected ≥10 nodes, got ${nodes}`);
+    assert.ok((await page.locator('[data-bridge="1"]').count()) > 0, 'cross-domain bridges are drawn');
+    for (const label of ['01 FOUNDATIONS', '02 INTERNALS', '03 APPLIED PATTERNS']) assert.ok(await page.locator(`svg text:has-text("${label}")`).count());
+    await page.click('[data-graph-node="wal-durability"]');
+    await page.waitForSelector('[data-testid="graph-inspector"]:has-text("Write-Ahead")', { timeout: 5_000 });
+    await page.screenshot({ path: path.join(shotsDir, 'phase5-dag.png') });
+    await page.click('[data-graph-domain="AI / LLMs"]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-graph-node]').length < 10, undefined, { timeout: 5_000 });
+    await page.click('[data-graph-domain="ALL"]');
+  });
+
+  await step('04 Daily Recall: full drill end-to-end updates FSRS state, JSON and Radar', async () => {
+    const statePath = path.join(vaultPath, '.foundry/fsrs-state.json');
+    const before = JSON.parse(readFileSync(statePath, 'utf8')) as { drills: Record<string, { due: string; stability: number }> };
+    await page.click('[data-nav="recall"]');
+    await page.waitForSelector('[data-testid="recall-prompt"]', { timeout: 10_000 });
+    const total = Number(/\/ (\d+)/.exec(await page.locator('[data-testid="recall-counter"]').innerText())?.[1]);
+    assert.ok(total >= 3, `expected ≥3 due cards, got ${total}`);
+    for (let i = 0; i < total; i++) {
+      await page.waitForSelector('[data-testid="recall-answer"]:not([disabled])');
+      const prompt = await page.locator('[data-testid="recall-prompt"]').innerText();
+      await page.fill(
+        '[data-testid="recall-answer"]',
+        /Bloom/.test(prompt)
+          ? 'Point lookups on missing keys cause multi-level SSTable probing (worst case). A per-SSTable in-memory Bloom filter guarantees zero false negatives.'
+          : 'It trades latency for throughput; I do not remember the details.'
+      );
+      await page.click('[data-testid="recall-evaluate"]');
+      await page.waitForSelector('[data-testid="recall-grade"]', { timeout: 15_000 });
+      if (i === 0) await page.screenshot({ path: path.join(shotsDir, 'phase5-recall-graded.png') });
+      // Accept the suggested rating (highlighted), or GOOD.
+      const suggested = (await page.locator('text=SUGGESTED:').innerText()).match(/SUGGESTED: (\w+)/)?.[1]?.toLowerCase() ?? 'good';
+      await page.click(`[data-rating="${suggested}"]`);
+      await page.waitForSelector('[data-testid="recall-scheduled"]', { timeout: 10_000 });
+      assert.match(await page.locator('[data-testid="recall-scheduled"]').innerText(), /FSRS SCHEDULE UPDATED/);
+      await page.click('[data-testid="recall-next"]');
+    }
+    await page.waitForSelector('[data-testid="recall-done"]:has-text("Complete")', { timeout: 10_000 });
+    const after = JSON.parse(readFileSync(statePath, 'utf8')) as { drills: Record<string, { due: string; stability: number }> };
+    const lsm = after.drills['drill-lsm-bloom']!;
+    assert.ok(new Date(lsm.due) > new Date(), 'drill rescheduled into the future');
+    assert.ok(lsm.stability > before.drills['drill-lsm-bloom']!.stability, 'stability grew');
+    const db = new Database(path.join(vaultPath, '.foundry/index.sqlite'), { readonly: true });
+    const row = db.prepare('SELECT due, stability FROM drills WHERE id = ?').get('drill-lsm-bloom') as { due: string; stability: number };
+    db.close();
+    assert.equal(row.due, lsm.due);
+    await page.click('[data-nav="radar"]');
+    await page.waitForSelector('[data-concept-tile="lsm-vs-btree"]');
+    const tile = await page.locator('[data-concept-tile="lsm-vs-btree"]').innerText();
+    assert.doesNotMatch(tile, /DECAYING/);
+    assert.match(tile, /FRESH/);
+  });
+
+  await step('05 Open Questions: create, LLM re-synthesis, auto-linked evidence', async () => {
+    await page.click('[data-nav="questions"]');
+    await page.waitForSelector('[data-testid="questions-view"] [data-question]');
+    await page.click('[data-testid="new-question-toggle"]');
+    await page.fill('[data-testid="new-question-input"]', 'When do Bloom filters stop helping LSM-tree read latency?');
+    await page.click('[data-testid="new-question-save"]');
+    const card = page.locator('[data-question^="q-when-do-bloom-filters"]');
+    await card.waitFor({ timeout: 10_000 });
+    assert.match(await card.innerText(), /15%/);
+    await card.locator('[data-testid="question-resynthesize"]').click();
+    await card.locator('[data-testid="question-flash"]:has-text("UPDATED")').waitFor({ timeout: 15_000 });
+    assert.match(await card.locator('[data-testid="question-evidence"]').innerText(), /LSM/);
+    const conf = Number((await card.locator('[data-testid="question-confidence"]').innerText()).replace('%', ''));
+    assert.ok(conf > 15, `confidence rose (${conf}%)`);
+    const md = readFileSync(path.join(vaultPath, 'questions', 'q-when-do-bloom-filters-stop-helping-lsm-tree-read-latency.md'), 'utf8');
+    assert.match(md, /lsm-vs-btree/);
+    await page.evaluate(() => document.querySelector('main')!.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(shotsDir, 'phase5-questions.png') });
+  });
+
   await step('no renderer errors or CSP violations', async () => {
     assert.deepEqual(consoleErrors, []);
   });
 
-  console.log(`\nPhase 4 e2e: ${passed} checks passed. Screenshots → ${path.relative(repoRoot, shotsDir)}/`);
+  console.log(`\nDesktop e2e: ${passed} checks passed. Screenshots → ${path.relative(repoRoot, shotsDir)}/`);
 } catch (err) {
   console.error('\nE2E FAILED:', err);
   if (consoleErrors.length) console.error('renderer errors:', consoleErrors);

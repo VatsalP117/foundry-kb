@@ -14,6 +14,7 @@ export function WikiView() {
   const setWikiTab = useApp((s) => s.setWikiTab);
   const revision = useApp((s) => s.revision);
   const setView = useApp((s) => s.setView);
+  const startDrill = useApp((s) => s.startDrill);
 
   const [detail, setDetail] = useState<ConceptDetail | null | undefined>(undefined);
   const [openSource, setOpenSource] = useState<string | null>(null);
@@ -305,7 +306,8 @@ export function WikiView() {
               {detail.drills.length > 0 ? (
                 <button
                   type="button"
-                  onClick={() => setView('recall')}
+                  onClick={() => startDrill(detail.drills.map((d) => d.id))}
+                  data-testid="drill-concept"
                   className="w-full py-2 rounded-md kb-mono text-xs font-semibold"
                   style={{ background: 'var(--kb-accent)', color: '#09090b' }}
                 >

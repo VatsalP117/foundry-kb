@@ -35,7 +35,7 @@ export class MockProvider implements LlmProvider {
     this.id = options.id ?? 'mock';
     this.chatModel = options.chatModel ?? 'mock-chat';
     this.embeddingModel = options.embeddingModel ?? 'mock-embed';
-    this.responder = options.responder ?? heuristicIngestResponder;
+    this.responder = options.responder ?? heuristicResponder;
     this.dims = options.dims ?? 128;
     this.models = options.models ?? [this.chatModel, this.embeddingModel];
   }
@@ -170,4 +170,62 @@ export function heuristicIngestResponder(messages: ChatMessage[]): string {
       .map((q) => ({ question_id: q.id, evidence_note: `Related to "${title}"` }))
   };
   return JSON.stringify(plan);
+}
+
+/**
+ * Offline Feynman grader: a rubric point counts as "nailed" when the answer
+ * shares at least half of its key terms.
+ */
+export function heuristicFeynmanResponder(messages: ChatMessage[]): string {
+  const prompt = messages.find((m) => m.role === 'user' && m.content.includes("## Learner's explanation"))?.content ?? '';
+  const rubric = [...(/## Rubric\n([\s\S]*?)\n\n## /.exec(prompt)?.[1] ?? '').matchAll(/^- (.+)$/gm)].map((m) => m[1] as string);
+  const answer = /## Learner's explanation\n```text\n([\s\S]*?)\n```/.exec(prompt)?.[1] ?? '';
+  const answerTokens = new Set(tokenize(answer));
+  const nailed: string[] = [];
+  const missed: string[] = [];
+  for (const point of rubric) {
+    const terms = tokenize(point);
+    const hit = terms.filter((t) => answerTokens.has(t)).length;
+    (terms.length && hit / terms.length >= 0.5 ? nailed : missed).push(point);
+  }
+  const ratio = rubric.length ? nailed.length / rubric.length : 0;
+  const suggestedRating = ratio >= 0.99 ? 'easy' : ratio >= 0.5 ? 'good' : ratio > 0 ? 'hard' : 'again';
+  return JSON.stringify({
+    nailed,
+    missed,
+    suggestedRating,
+    conciseCorrection: missed.length ? `Remember: ${missed[0]}` : ''
+  });
+}
+
+/** Offline Open Question synthesizer: stitches the first synthesis bullet of each candidate concept. */
+export function heuristicQuestionResponder(messages: ChatMessage[]): string {
+  const prompt = messages.find((m) => m.role === 'user' && m.content.includes('## Question\n'))?.content ?? '';
+  const question = /## Question\n(.+)/.exec(prompt)?.[1] ?? '';
+  const qTokens = new Set(tokenize(question));
+  const blocks = [...prompt.matchAll(/^### ([a-z0-9-]+) — (.+)\n[\s\S]*?(?=^### |$(?![\s\S]))/gm)].map((m) => ({
+    id: m[1] as string,
+    title: m[2] as string,
+    bullet: /^- (?!.*Nuances)(.+)$/m.exec(m[0])?.[1] ?? ''
+  }));
+  const relevant = blocks.filter((b) => tokenize(`${b.title} ${b.bullet}`).some((t) => qTokens.has(t)));
+  const used = (relevant.length ? relevant : blocks).slice(0, 3);
+  const answer = used.length
+    ? used.map((b) => `[[${b.id}]]: ${b.bullet.replace(/\s*\[S\d+\]/g, '')}`).join(' ')
+    : 'Not enough evidence in the vault yet.';
+  return JSON.stringify({
+    working_answer: answer,
+    confidence: Math.min(90, 20 + used.length * 20),
+    open_gaps: ['Validate this against a primary source or a small experiment.'],
+    evidence_concepts: used.map((b) => b.id)
+  });
+}
+
+/** Dispatch to the right offline heuristic based on the system prompt. */
+export function heuristicResponder(messages: ChatMessage[], options: ChatOptions = {}): string {
+  const system = messages.find((m) => m.role === 'system')?.content ?? '';
+  if (system.includes('Feynman recall grader')) return heuristicFeynmanResponder(messages);
+  if (system.includes('Open Question synthesizer')) return heuristicQuestionResponder(messages);
+  void options;
+  return heuristicIngestResponder(messages);
 }

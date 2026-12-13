@@ -4,6 +4,12 @@
  */
 import type {
   ActivityRow,
+  ConceptGraph,
+  FeynmanGrade,
+  GraphEdge,
+  GraphNode,
+  RecallCard,
+  RecallRating,
   ConceptDetail,
   ConceptKind,
   ConceptSummary,
@@ -20,6 +26,12 @@ import type {
 
 export type {
   ActivityRow,
+  ConceptGraph,
+  FeynmanGrade,
+  GraphEdge,
+  GraphNode,
+  RecallCard,
+  RecallRating,
   ConceptDetail,
   ConceptKind,
   ConceptSummary,
@@ -47,10 +59,19 @@ export const IPC = {
   ingestRun: 'ingest:run',
   ingestPickFile: 'ingest:pick-file',
   revealInFinder: 'system:reveal',
+  graph: 'graph:get',
+  recallQueue: 'recall:queue',
+  recallCard: 'recall:card',
+  recallGrade: 'recall:grade',
+  recallReview: 'recall:review',
+  questionsCreate: 'questions:create',
+  questionsResynthesize: 'questions:resynthesize',
+  questionsSetStatus: 'questions:set-status',
   // main → renderer events
   evVaultChanged: 'vault:changed',
   evActivity: 'activity:new',
-  evIngestTrace: 'ingest:trace'
+  evIngestTrace: 'ingest:trace',
+  evRecallToken: 'recall:token'
 } as const;
 
 export interface AgentConnection {
@@ -139,6 +160,38 @@ export interface IngestTraceMessage {
 
 export type Unsubscribe = () => void;
 
+export interface RecallGradeResult {
+  ok: boolean;
+  error?: string;
+  grade?: FeynmanGrade;
+}
+
+export interface RecallTokenMessage {
+  runId: string;
+  text: string;
+}
+
+export interface RecallReviewResult {
+  drillId: string;
+  conceptId: string;
+  rating: RecallRating;
+  intervalBefore: number;
+  intervalAfter: number;
+  stabilityBefore: number;
+  stabilityAfter: number;
+  nextDue: string;
+  commit: string | null;
+}
+
+export interface QuestionActionResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+  confidence?: number;
+  previousConfidence?: number;
+  added?: string[];
+}
+
 export interface FoundryApi {
   platform: NodeJS.Platform;
   appInfo(): Promise<AppInfo>;
@@ -152,7 +205,20 @@ export interface FoundryApi {
   };
   search(query: string, options?: { limit?: number; types?: Array<'concept' | 'source' | 'question'> }): Promise<SearchResponse>;
   radar(): Promise<RadarStats>;
-  questions: { list(): Promise<QuestionSummary[]> };
+  questions: {
+    list(): Promise<QuestionSummary[]>;
+    create(input: { title: string; domain?: string }): Promise<QuestionActionResult>;
+    resynthesize(id: string): Promise<QuestionActionResult>;
+    setStatus(id: string, status: 'active' | 'answered' | 'parked'): Promise<QuestionActionResult>;
+  };
+  graph(domain?: string | null): Promise<ConceptGraph>;
+  recall: {
+    queue(): Promise<RecallCard[]>;
+    card(drillId: string): Promise<RecallCard | null>;
+    grade(runId: string, drillId: string, answer: string): Promise<RecallGradeResult>;
+    review(drillId: string, rating: RecallRating, notes?: string): Promise<RecallReviewResult>;
+    onToken(listener: (message: RecallTokenMessage) => void): Unsubscribe;
+  };
   activity: { list(limit?: number): Promise<ActivityRow[]> };
   ingest: {
     run(request: IngestUiRequest): Promise<IngestUiResult>;

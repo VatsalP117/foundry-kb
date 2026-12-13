@@ -32,7 +32,15 @@ interface AppState {
   /** Source shown in the standalone source viewer (from ⌘K). */
   viewingSourceId: string | null;
 
+  /** Explicit drill queue ("Drill This Concept"); null = today's due queue. */
+  recallDrillIds: string[] | null;
+  graphDomain: string;
+  graphSelectedId: string | null;
+
   setTheme(theme: Theme): void;
+  startDrill(drillIds: string[] | null): void;
+  setGraphDomain(domain: string): void;
+  setGraphSelected(id: string | null): void;
   setView(view: ViewId): void;
   setDomainFilter(domain: string): void;
   setSortMode(mode: SortMode): void;
@@ -73,12 +81,27 @@ export const useApp = create<AppState>((set, get) => ({
   ingestPrefillPath: null,
   viewingSourceId: null,
 
+  recallDrillIds: null,
+  graphDomain: 'ALL',
+  graphSelectedId: null,
+
+  startDrill(recallDrillIds) {
+    set({ recallDrillIds, view: 'recall' });
+  },
+  setGraphDomain(graphDomain) {
+    set({ graphDomain });
+  },
+  setGraphSelected(graphSelectedId) {
+    set({ graphSelectedId });
+  },
+
   setTheme(theme) {
     localStorage.setItem(THEME_KEY, theme);
     set({ theme });
   },
   setView(view) {
-    set({ view });
+    // Nav clicks on 04 always open today's due queue.
+    set(view === 'recall' ? { view, recallDrillIds: null } : { view });
   },
   setDomainFilter(domain) {
     set({ domainFilter: domain, view: 'radar' });

@@ -6,7 +6,9 @@ import { SourceViewer } from './components/SourceViewer';
 import { Titlebar } from './components/Titlebar';
 import { api } from './lib/api';
 import { useApp } from './store/app';
-import { PhaseFiveView } from './views/PhaseFiveView';
+import { GraphView } from './views/GraphView';
+import { QuestionsView } from './views/QuestionsView';
+import { RecallView } from './views/RecallView';
 import { RadarView } from './views/RadarView';
 import { WikiView } from './views/WikiView';
 
@@ -73,7 +75,9 @@ export function App() {
           )}
           {view === 'radar' && <RadarView />}
           {view === 'wiki' && <WikiView />}
-          {(view === 'graph' || view === 'recall' || view === 'questions') && <PhaseFiveView view={view} />}
+          {view === 'graph' && <GraphView />}
+          {view === 'recall' && <RecallView />}
+          {view === 'questions' && <QuestionsView />}
         </main>
       </div>
       {searchOpen && <SearchPalette />}

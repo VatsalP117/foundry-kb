@@ -22,7 +22,20 @@ const api: FoundryApi = {
   },
   search: (query, options) => ipcRenderer.invoke(IPC.search, query, options),
   radar: () => ipcRenderer.invoke(IPC.radar),
-  questions: { list: () => ipcRenderer.invoke(IPC.questionsList) },
+  questions: {
+    list: () => ipcRenderer.invoke(IPC.questionsList),
+    create: (input) => ipcRenderer.invoke(IPC.questionsCreate, input),
+    resynthesize: (id) => ipcRenderer.invoke(IPC.questionsResynthesize, id),
+    setStatus: (id, status) => ipcRenderer.invoke(IPC.questionsSetStatus, id, status)
+  },
+  graph: (domain) => ipcRenderer.invoke(IPC.graph, domain ?? null),
+  recall: {
+    queue: () => ipcRenderer.invoke(IPC.recallQueue),
+    card: (drillId) => ipcRenderer.invoke(IPC.recallCard, drillId),
+    grade: (runId, drillId, answer) => ipcRenderer.invoke(IPC.recallGrade, runId, drillId, answer),
+    review: (drillId, rating, notes) => ipcRenderer.invoke(IPC.recallReview, drillId, rating, notes),
+    onToken: (listener) => subscribe(IPC.evRecallToken, listener)
+  },
   activity: { list: (limit) => ipcRenderer.invoke(IPC.activityList, limit) },
   ingest: {
     run: (request) => ipcRenderer.invoke(IPC.ingestRun, request),

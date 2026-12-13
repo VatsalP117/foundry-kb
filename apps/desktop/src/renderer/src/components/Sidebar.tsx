@@ -148,7 +148,7 @@ export function Sidebar() {
           className="w-full py-1.5 rounded kb-mono text-xs font-semibold transition-opacity hover:opacity-90"
           style={{ background: 'var(--kb-accent)', color: '#09090b' }}
         >
-          START {Math.max(1, Math.min(due, 5))}-MIN DRILL →
+          {due > 0 ? `START ${Math.min(due, 5)}-MIN DRILL →` : 'OPEN RECALL →'}
         </button>
       </div>
     </aside>

@@ -25,3 +25,6 @@ export * from './queries.js';
 export * from './retention/scheduler.js';
 export * from './pipelines/concepts.js';
 export * from './llm/resolve.js';
+export * from './graph.js';
+export * from './pipelines/recall.js';
+export * from './pipelines/questions.js';

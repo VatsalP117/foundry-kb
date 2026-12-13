@@ -115,7 +115,18 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   activity), 02 Living Wiki (editable Δ My Take → Markdown + Git commit, synthesis with `[S#]` chips, nuances,
   drills, linked concepts/questions, RAW SOURCES in a sandboxed iframe), ⌘K hybrid search, + INGEST (drop / choose
   an `.html`, URL, or pasted AI chat, with a live pipeline trace), dark / warm light theme.
-  03 DAG, 04 Recall and 05 Questions show their underlying data and are completed in Phase 5.
+- **Phase 5 views:**
+  - **03 Domain DAG:** deterministic 3-column layout (foundations → internals → applied, barycentre-ordered to cut
+    crossings), dashed orange bridges between concepts with different primary domains, domain focus (that domain's
+    concepts plus their direct neighbours, dimmed), click to inspect, double-click to open in the wiki.
+  - **04 Daily Recall:** today's FSRS due queue (or one concept's drills via *Drill This Concept*). Write an
+    explanation, press **Evaluate** (⌘↵): the in-app LLM streams a Feynman grade (✓ nailed / △ sharpener / suggested
+    rating). Accept or override Again / Hard / Good / Easy (each button shows the interval it would schedule). The
+    review updates SQLite, `.foundry/fsrs-state.json` and Git, and the Radar refreshes at once. Without an LLM you
+    self-grade against the rubric.
+  - **05 Open Questions:** add questions, filter by status, mark answered / park, and **Re-synthesize Answer**: the LLM
+    rewrites the working answer, confidence and open gaps from linked evidence plus the best hybrid-search matches,
+    adding (never removing) evidence links. Everything is written to `questions/<id>.md` and committed.
 - **Radar status bands:** FSRS schedules a review when recall probability falls to ~90%, so the tiles band on the
   schedule: **decaying** = due now, **cooling** = past half its review interval, **fresh** otherwise. The bar shows
   how much of the interval is left; the number is the FSRS recall probability.

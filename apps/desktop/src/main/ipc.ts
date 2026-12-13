@@ -3,7 +3,16 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import {
+  conceptGraph,
+  createQuestion,
   getConceptDetail,
+  gradeRecall,
+  recallCard,
+  recallQueue,
+  RecallRatingSchema,
+  resynthesizeQuestion,
+  reviewDrill,
+  setQuestionStatus,
   hybridSearch,
   ingest,
   listActivity,
@@ -20,6 +29,9 @@ import {
   type AppInfo,
   type IngestUiRequest,
   type IngestUiResult,
+  type QuestionActionResult,
+  type RecallGradeResult,
+  type RecallReviewResult,
   type RawSourceResult,
   type UpdateDeltaResult,
   type VaultChangedEvent
@@ -212,6 +224,74 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
       return { ok: false, error: (err as Error).message };
     }
   });
+
+  // ---- Phase 5: DAG, Daily Recall, Open Questions ------------------------
+  handle(IPC.graph, (domain: unknown) => conceptGraph(ctx.db, { domain: z.string().max(60).nullable().optional().parse(domain) ?? null }));
+  handle(IPC.recallQueue, () => recallQueue(ctx.db));
+  handle(IPC.recallCard, (id: unknown) => recallCard(ctx.db, IdSchema.parse(id)));
+
+  handle(IPC.recallGrade, async (runId: unknown, drillId: unknown, answer: unknown): Promise<RecallGradeResult> => {
+    const rid = z.string().min(1).max(100).parse(runId);
+    const { chat } = resolveAppProviders(ctx.vault.config());
+    if (!chat) return { ok: false, error: 'No in-app LLM configured — rate yourself with the buttons below.' };
+    try {
+      const grade = await gradeRecall(
+        { drillId: IdSchema.parse(drillId), answer: z.string().max(20_000).parse(answer) },
+        { db: ctx.db, vault: ctx.vault, chat, onToken: (text) => broadcast(IPC.evRecallToken, { runId: rid, text }) }
+      );
+      return { ok: true, grade };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  handle(IPC.recallReview, async (drillId: unknown, rating: unknown, notes: unknown): Promise<RecallReviewResult> => {
+    const n = z.string().max(2000).optional().parse(notes);
+    const res = await reviewDrill(ctx, IdSchema.parse(drillId), RecallRatingSchema.parse(rating), n ? { notes: n } : {});
+    broadcast(IPC.evVaultChanged, { reason: 'edit', entityType: 'concept', entityId: res.conceptId } satisfies VaultChangedEvent);
+    return {
+      drillId: res.drillId,
+      conceptId: res.conceptId,
+      rating: res.rating,
+      intervalBefore: res.before.scheduled_days,
+      intervalAfter: res.intervalDays,
+      stabilityBefore: Math.round(res.before.stability * 10) / 10,
+      stabilityAfter: Math.round(res.after.stability * 10) / 10,
+      nextDue: res.after.due,
+      commit: res.commit
+    };
+  });
+
+  const questionAction = async (fn: () => Promise<QuestionActionResult>): Promise<QuestionActionResult> => {
+    try {
+      const r = await fn();
+      broadcast(IPC.evVaultChanged, { reason: 'edit', entityType: 'question', ...(r.id ? { entityId: r.id } : {}) } satisfies VaultChangedEvent);
+      return r;
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  };
+  handle(IPC.questionsCreate, (input: unknown) =>
+    questionAction(async () => {
+      const req = z.object({ title: z.string(), domain: z.string().optional() }).parse(input);
+      const r = await createQuestion(ctx, { title: req.title, ...(req.domain?.trim() ? { domain: req.domain.trim() } : {}) });
+      return { ok: true, id: r.question.id, confidence: r.question.confidence };
+    })
+  );
+  handle(IPC.questionsResynthesize, (id: unknown) =>
+    questionAction(async () => {
+      const { chat, embedder } = resolveAppProviders(ctx.vault.config());
+      if (!chat) return { ok: false, error: 'No in-app LLM configured — add a provider in Settings.' };
+      const r = await resynthesizeQuestion(ctx, IdSchema.parse(id), { chat, embedder });
+      return { ok: true, id: r.question.id, confidence: r.question.confidence, previousConfidence: r.previousConfidence, added: r.added };
+    })
+  );
+  handle(IPC.questionsSetStatus, (id: unknown, status: unknown) =>
+    questionAction(async () => {
+      const r = await setQuestionStatus(ctx, IdSchema.parse(id), z.enum(['active', 'answered', 'parked']).parse(status));
+      return { ok: true, id: r.question.id };
+    })
+  );
 
   handle(IPC.revealInFinder, (rel: unknown) => {
     const abs = path.resolve(ctx.vault.root, z.string().parse(rel));

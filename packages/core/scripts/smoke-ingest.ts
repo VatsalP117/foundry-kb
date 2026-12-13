@@ -13,17 +13,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  createProvider,
-  hybridSearch,
-  ingest,
-  MockProvider,
-  openFoundry,
-  PROVIDER_PRESETS,
-  profileFromPreset,
-  type LlmProvider,
-  type ProviderPreset
-} from '../src/index.js';
+import { hybridSearch, ingest, MockProvider, openFoundry, providersFromEnv, type LlmProvider } from '../src/index.js';
 
 const { values } = parseArgs({
   options: {
@@ -37,29 +27,12 @@ const { values } = parseArgs({
 });
 
 function providerFromEnv(): { chat: LlmProvider; embedder: LlmProvider | null; label: string } {
-  const env = process.env;
-  const presetRaw = env.FOUNDRY_LLM_PRESET ?? (env.FOUNDRY_LLM_BASE_URL ? 'custom' : '');
-  if (values.mock || !presetRaw) {
+  const resolved = values.mock ? null : providersFromEnv();
+  if (!resolved?.chat) {
     const mock = new MockProvider();
     return { chat: mock, embedder: mock, label: 'mock (deterministic heuristic — set FOUNDRY_LLM_* to use a real model)' };
   }
-  if (!(PROVIDER_PRESETS as readonly string[]).includes(presetRaw)) throw new Error(`unknown FOUNDRY_LLM_PRESET "${presetRaw}"`);
-  const preset = presetRaw as ProviderPreset;
-  const profile = profileFromPreset(preset, {
-    id: 'smoke',
-    ...(env.FOUNDRY_LLM_BASE_URL ? { baseURL: env.FOUNDRY_LLM_BASE_URL } : {}),
-    ...(env.FOUNDRY_LLM_MODEL ? { chatModel: env.FOUNDRY_LLM_MODEL } : {}),
-    ...(env.FOUNDRY_EMBED_MODEL !== undefined ? { embeddingModel: env.FOUNDRY_EMBED_MODEL } : {})
-  });
-  const chat = createProvider({ profile, apiKey: env.FOUNDRY_LLM_API_KEY ?? null });
-  let embedder: LlmProvider | null = chat.supportsEmbeddings ? chat : null;
-  if (env.FOUNDRY_EMBED_BASE_URL) {
-    embedder = createProvider({
-      profile: profileFromPreset('custom', { id: 'smoke-embed', baseURL: env.FOUNDRY_EMBED_BASE_URL, embeddingModel: env.FOUNDRY_EMBED_MODEL ?? '' }),
-      apiKey: env.FOUNDRY_EMBED_API_KEY ?? env.FOUNDRY_LLM_API_KEY ?? null
-    });
-  }
-  return { chat, embedder, label: `${preset} · chat=${chat.chatModel || '(none)'} · embed=${embedder?.embeddingModel || '(none: BM25 only)'}` };
+  return { chat: resolved.chat, embedder: resolved.embedder, label: resolved.label };
 }
 
 const vaultPath = values.vault ?? path.join(mkdtempSync(path.join(tmpdir(), 'foundry-smoke-')), 'vault');

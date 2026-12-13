@@ -21,3 +21,7 @@ export * from './llm/prompts.js';
 export * from './llm/mock.js';
 export * from './pipelines/embed.js';
 export * from './pipelines/ingest.js';
+export * from './queries.js';
+export * from './retention/scheduler.js';
+export * from './pipelines/concepts.js';
+export * from './llm/resolve.js';

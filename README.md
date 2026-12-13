@@ -69,3 +69,27 @@ FOUNDRY_EMBED_BASE_URL=http://localhost:11434/v1 FOUNDRY_EMBED_MODEL=nomic-embed
 # Local Claude Code CLI bridge (`claude -p`)
 FOUNDRY_LLM_PRESET=claude-cli pnpm --filter @foundry/core run smoke:ingest
 ```
+
+### MCP server (Phase 3)
+
+`pnpm build` produces `packages/mcp-server/dist/index.js`, a stdio MCP server exposing
+`kb_ingest`, `kb_search`, `kb_get_context`, `kb_get_concept`, `kb_update_delta`,
+`kb_list_questions`, `kb_get_due_drills` and `kb_log_recall`. Every call is logged to `mcp_activity`.
+
+```json
+{
+  "mcpServers": {
+    "foundry-kb": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/foundry-kb/packages/mcp-server/dist/index.js"],
+      "env": { "FOUNDRY_VAULT_PATH": "/Users/you/FoundryVault" }
+    }
+  }
+}
+```
+
+Claude Code: `claude mcp add foundry-kb -e FOUNDRY_VAULT_PATH=$HOME/FoundryVault -- node $PWD/packages/mcp-server/dist/index.js`
+
+`kb_ingest` works without any LLM when the host AI passes `pre_synthesized`; otherwise it uses the
+`FOUNDRY_LLM_*` variables above (add them to the `env` block), or captures the source only.
+API keys stored in the desktop app's macOS Keychain are not readable by the MCP server.

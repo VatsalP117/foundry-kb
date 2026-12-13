@@ -13,6 +13,7 @@ export function RadarView() {
   const setSortMode = useApp((s) => s.setSortMode);
   const openConcept = useApp((s) => s.openConcept);
   const setView = useApp((s) => s.setView);
+  const openDigest = useApp((s) => s.openDigest);
 
   const list = useMemo(() => {
     const filtered = concepts.filter((c) => domainMatches(c, domainFilter));
@@ -50,6 +51,15 @@ export function RadarView() {
           <h1 className="text-xl font-semibold tracking-tight mt-1">Knowledge Heatmap &amp; Memory Freshness</h1>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="open-digest"
+            onClick={() => openDigest(null)}
+            className="kb-mono text-xs px-2.5 py-1 rounded border kb-interactive mr-2"
+            style={{ borderColor: 'var(--kb-accent-border)', color: 'var(--kb-accent)' }}
+          >
+            WEEKLY DIGEST →
+          </button>
           <span className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
             SORT:
           </span>

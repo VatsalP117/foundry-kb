@@ -29,6 +29,26 @@ const api: FoundryApi = {
     setStatus: (id, status) => ipcRenderer.invoke(IPC.questionsSetStatus, id, status)
   },
   graph: (domain) => ipcRenderer.invoke(IPC.graph, domain ?? null),
+  ask: {
+    run: (runId, question, history) => ipcRenderer.invoke(IPC.askRun, runId, question, history),
+    saveTakeaway: (input) => ipcRenderer.invoke(IPC.askSaveTakeaway, input),
+    onToken: (listener) => subscribe(IPC.evAskToken, listener)
+  },
+  digests: {
+    list: () => ipcRenderer.invoke(IPC.digestsList),
+    get: (id) => ipcRenderer.invoke(IPC.digestsGet, id),
+    generate: () => ipcRenderer.invoke(IPC.digestsGenerate)
+  },
+  settings: {
+    get: () => ipcRenderer.invoke(IPC.settingsGet),
+    saveProfile: (draft, apiKey) => ipcRenderer.invoke(IPC.settingsSaveProfile, draft, apiKey),
+    deleteProfile: (id) => ipcRenderer.invoke(IPC.settingsDeleteProfile, id),
+    setActive: (chat, embedding) => ipcRenderer.invoke(IPC.settingsSetActive, chat, embedding),
+    fetchModels: (draft, apiKey) => ipcRenderer.invoke(IPC.settingsFetchModels, draft, apiKey),
+    test: (draft, apiKey) => ipcRenderer.invoke(IPC.settingsTest, draft, apiKey),
+    chooseVault: () => ipcRenderer.invoke(IPC.settingsChooseVault)
+  },
+  copyToClipboard: (text) => ipcRenderer.invoke(IPC.clipboardWrite, text),
   recall: {
     queue: () => ipcRenderer.invoke(IPC.recallQueue),
     card: (drillId) => ipcRenderer.invoke(IPC.recallCard, drillId),

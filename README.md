@@ -107,10 +107,9 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
 
 - **Vault location:** `FOUNDRY_VAULT_PATH` → `vaultPath` in the app's `settings.json` (userData) → `~/FoundryVault`.
   A brand-new vault is seeded with the sample knowledge base; an existing one is never touched.
-- **In-app LLM:** until the Settings screen lands (Phase 6), set the same `FOUNDRY_LLM_*` variables as the smoke
-  test before `pnpm --filter desktop dev`. Without them, ingest captures sources only and search is BM25-only.
-  Keys entered later through Settings are encrypted with macOS Keychain (`safeStorage`) in the app's userData,
-  never in the vault.
+- **In-app LLM:** configure it in **06 / Settings** (see Phase 6 below). `FOUNDRY_LLM_*` environment variables still
+  work as a developer override and take precedence (Settings shows an "ENV OVERRIDE" banner). Without any provider,
+  ingest captures sources only, search is BM25-only, and recall is self-graded.
 - **What works:** 01 Mastery Radar (KPIs, domain filter, decay-first / most-sourced sort, freshness tiles, live MCP
   activity), 02 Living Wiki (editable Δ My Take → Markdown + Git commit, synthesis with `[S#]` chips, nuances,
   drills, linked concepts/questions, RAW SOURCES in a sandboxed iframe), ⌘K hybrid search, + INGEST (drop / choose
@@ -130,3 +129,34 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
 - **Radar status bands:** FSRS schedules a review when recall probability falls to ~90%, so the tiles band on the
   schedule: **decaying** = due now, **cooling** = past half its review interval, **fresh** otherwise. The bar shows
   how much of the interval is left; the number is the FSRS recall probability.
+
+### Phase 6: Ask My Vault, Weekly Digest, Settings & packaging
+
+- **⌘J Ask My Vault:** a slide-over chat. Each question hybrid-retrieves the top 6 concepts (plus concepts whose
+  sources matched), renumbers their `[S#]` citations into one list, and streams an answer grounded only in your
+  vault with clickable `[[concept]]` and `[S#]` citations (invented citations are stripped). **Save takeaway to
+  concept** archives the exchange as an immutable chat source and merges the takeaway into the concept as a new
+  cited synthesis bullet (the same two-layer path as any ingest; Δ My Take is never touched).
+- **Weekly Synthesis Digest:** *WEEKLY DIGEST →* on the Radar. Generates `digests/YYYY-Www.md` (ISO week) from the
+  last 7 days of sources and concept changes: highlights, cross-domain connections, blind spots, one mini-project.
+  Regenerating the same week replaces it. Archive + reader view.
+- **06 / Settings:**
+  - Vault folder (shown with Git status; *Change folder…* restarts the app on the new vault).
+  - Provider profiles from presets (OpenAI, OpenRouter, Ollama, LM Studio, custom OpenAI-compatible, Claude CLI):
+    base URL, extra headers, **Fetch Models** (`GET {baseURL}/models`), **Test Connection** (chat probe + embedding
+    probe), separate active **chat** and **embedding** profiles. Profiles are committed in `.foundry/config.json`;
+    API keys are encrypted with `safeStorage` (macOS Keychain) in the app's userData and never enter the vault.
+  - MCP connections: copy-ready `claude mcp add …` command and `mcpServers` JSON for Claude Desktop / Antigravity.
+    In a packaged app they launch the bundled server with the app binary as Node (`ELECTRON_RUN_AS_NODE=1`), so no
+    separate Node.js install is needed.
+- **Packaging (on a Mac):**
+
+  ```bash
+  pnpm install && pnpm build
+  pnpm --filter desktop build:mac      # → apps/desktop/release/Foundry KB-0.1.0-<arch>.dmg + mac*/Foundry KB.app
+  ```
+
+  The build is unsigned (`identity: null`); macOS will ask you to right-click → Open the first time. To sign, set a
+  Developer ID identity / `CSC_LINK` and remove `identity: null` from `electron-builder.yml`. The workspace packages
+  are bundled into the main process; only `better-sqlite3` ships in `node_modules`, and its prebuilt N-API binaries
+  cover darwin-arm64 and darwin-x64.

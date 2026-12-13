@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ActivityRow, AppInfo, ConceptSummary, QuestionSummary, RadarStats } from '../../../shared/api';
 import { api } from '../lib/api';
 
-export type ViewId = 'radar' | 'wiki' | 'graph' | 'recall' | 'questions';
+export type ViewId = 'radar' | 'wiki' | 'graph' | 'recall' | 'questions' | 'digests' | 'settings';
 export type Theme = 'dark' | 'light';
 export type SortMode = 'decay' | 'sources';
 
@@ -34,11 +34,16 @@ interface AppState {
 
   /** Explicit drill queue ("Drill This Concept"); null = today's due queue. */
   recallDrillIds: string[] | null;
+  askOpen: boolean;
+  /** Digest shown in the reader (null = latest). */
+  digestId: string | null;
   graphDomain: string;
   graphSelectedId: string | null;
 
   setTheme(theme: Theme): void;
   startDrill(drillIds: string[] | null): void;
+  setAskOpen(open: boolean): void;
+  openDigest(id: string | null): void;
   setGraphDomain(domain: string): void;
   setGraphSelected(id: string | null): void;
   setView(view: ViewId): void;
@@ -82,9 +87,17 @@ export const useApp = create<AppState>((set, get) => ({
   viewingSourceId: null,
 
   recallDrillIds: null,
+  askOpen: false,
+  digestId: null,
   graphDomain: 'ALL',
   graphSelectedId: null,
 
+  setAskOpen(askOpen) {
+    set({ askOpen, ...(askOpen ? { searchOpen: false } : {}) });
+  },
+  openDigest(digestId) {
+    set({ digestId, view: 'digests' });
+  },
   startDrill(recallDrillIds) {
     set({ recallDrillIds, view: 'recall' });
   },
@@ -110,7 +123,7 @@ export const useApp = create<AppState>((set, get) => ({
     set({ sortMode });
   },
   openConcept(id, tab = 'compiled') {
-    set({ selectedConceptId: id, view: 'wiki', wikiTab: tab, searchOpen: false, ingestOpen: false, ingestPrefillPath: null, viewingSourceId: null });
+    set({ selectedConceptId: id, view: 'wiki', wikiTab: tab, searchOpen: false, ingestOpen: false, ingestPrefillPath: null, viewingSourceId: null, askOpen: false });
   },
   setWikiTab(wikiTab) {
     set({ wikiTab });

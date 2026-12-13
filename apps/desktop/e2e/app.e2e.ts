@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,7 @@ const mock = await startMockOpenAi({
 const consoleErrors: string[] = [];
 let app: ElectronApplication | null = null;
 let passed = 0;
+let secretsNote = '';
 const step = async (name: string, fn: () => Promise<void>): Promise<void> => {
   const t0 = Date.now();
   await fn();
@@ -51,14 +52,9 @@ try {
       path.join(appDir, 'out/main/index.js')
     ],
     env: {
-      ...process.env,
+      ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FOUNDRY_LLM_') && !k.startsWith('FOUNDRY_EMBED_'))),
       FOUNDRY_VAULT_PATH: vaultPath,
       FOUNDRY_USER_DATA_DIR: userData,
-      FOUNDRY_LLM_PRESET: 'custom',
-      FOUNDRY_LLM_BASE_URL: mock.baseURL,
-      FOUNDRY_LLM_MODEL: 'mock-chat',
-      FOUNDRY_EMBED_MODEL: 'mock-embed',
-      FOUNDRY_LLM_API_KEY: 'test-key',
       NO_PROXY: '127.0.0.1,localhost',
       no_proxy: '127.0.0.1,localhost'
     }
@@ -92,6 +88,44 @@ try {
     }));
     assert.deepEqual(globals, { require: 'undefined', process: 'undefined', bridge: 'function' });
     await page.screenshot({ path: path.join(shotsDir, 'phase4-radar-dark.png') });
+  });
+
+
+  await step('06 Settings: add an OpenAI-compatible provider, fetch models, test, save (key never in vault)', async () => {
+    await page.click('[data-nav="settings"]');
+    await page.waitForSelector('[data-testid="settings-providers"]');
+    assert.equal(await page.locator('[data-testid="env-override"]').count(), 0);
+    const secrets = await page.evaluate(() =>
+      (window as unknown as { foundry: import('../src/shared/api.js').FoundryApi }).foundry.settings.get().then((s) => s.secrets)
+    );
+    await page.click('[data-preset="custom"]');
+    await page.fill('[data-testid="profile-name"]', 'Mock Local');
+    await page.fill('[data-testid="profile-baseurl"]', mock.baseURL);
+    if (secrets.available) await page.fill('[data-testid="profile-key"]', 'sk-e2e-secret-value');
+    await page.click('[data-testid="profile-fetch"]');
+    await page.waitForSelector('[data-testid="profile-status"]:has-text("2 models")', { timeout: 10_000 });
+    await page.fill('[data-testid="profile-chat-model"]', 'mock-chat');
+    await page.fill('[data-testid="profile-embed-model"]', 'mock-embed');
+    await page.click('[data-testid="profile-test"]');
+    await page.waitForSelector('[data-testid="profile-status"]:has-text("CONNECTED")', { timeout: 15_000 });
+    assert.match(await page.locator('[data-testid="profile-status"]').innerText(), /embeddings 16-d/);
+    await page.screenshot({ path: path.join(shotsDir, 'phase6-settings-editor.png') });
+    await page.click('[data-testid="profile-save"]');
+    const row = page.locator('[data-profile="mock-local"]');
+    await row.waitFor({ timeout: 10_000 });
+    assert.match(await row.innerText(), /CHAT[\s\S]*EMBED/);
+    assert.equal(await page.locator('[data-testid="active-chat"]').inputValue(), 'mock-local');
+    const config = readFileSync(path.join(vaultPath, '.foundry/config.json'), 'utf8');
+    assert.match(config, /"activeChatProfileId": "mock-local"/);
+    assert.doesNotMatch(config, /sk-e2e-secret-value/);
+    if (secrets.available) {
+      const stored = readFileSync(path.join(userData, 'secrets.json'), 'utf8');
+      assert.match(stored, /provider:mock-local/);
+      assert.doesNotMatch(stored, /sk-e2e-secret-value/);
+      assert.match(await row.innerText(), /KEY STORED/);
+    }
+    await page.waitForFunction(() => document.body.innerText.includes('MOCK-CHAT'), undefined, { timeout: 5_000 });
+    secretsNote = secrets.available ? `secrets: ${secrets.backend}` : 'secrets: unavailable here (key step skipped)';
   });
 
   let conceptId = '';
@@ -232,10 +266,9 @@ try {
     db.close();
     assert.equal(row.due, lsm.due);
     await page.click('[data-nav="radar"]');
-    await page.waitForSelector('[data-concept-tile="lsm-vs-btree"]');
-    const tile = await page.locator('[data-concept-tile="lsm-vs-btree"]').innerText();
-    assert.doesNotMatch(tile, /DECAYING/);
-    assert.match(tile, /FRESH/);
+    // The radar refreshes on the vault:changed event (debounced): wait for it, don't race it.
+    await page.waitForSelector('[data-concept-tile="lsm-vs-btree"]:has-text("FRESH")', { timeout: 10_000 });
+    assert.doesNotMatch(await page.locator('[data-concept-tile="lsm-vs-btree"]').innerText(), /DECAYING/);
   });
 
   await step('05 Open Questions: create, LLM re-synthesis, auto-linked evidence', async () => {
@@ -258,11 +291,62 @@ try {
     await page.screenshot({ path: path.join(shotsDir, 'phase5-questions.png') });
   });
 
+  await step('⌘J Ask My Vault: streamed grounded answer, citations, save takeaway', async () => {
+    await page.click('[data-nav="radar"]');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+j' : 'Control+j');
+    await page.waitForSelector('[data-testid="ask-drawer"]');
+    await page.fill('[data-testid="ask-input"]', 'How do Bloom filters help LSM-tree reads?');
+    await page.click('[data-testid="ask-send"]');
+    const answer = page.locator('[data-testid="ask-answer"]').last();
+    await answer.locator('[data-testid="ask-save"]').waitFor({ timeout: 15_000 });
+    const text = await answer.innerText();
+    assert.match(text, /LSM/);
+    assert.ok((await answer.locator('[data-citation]').count()) > 0, 'answer carries [S#] citation chips');
+    await answer.locator('[data-testid="ask-save"]').click();
+    await page.fill('[data-testid="ask-takeaway"]', 'Bloom filters only help point lookups; range scans still touch every level.');
+    await page.screenshot({ path: path.join(shotsDir, 'phase6-ask.png') });
+    await page.click('[data-testid="ask-save-confirm"]');
+    await page.waitForSelector('[data-testid="ask-saved"]:has-text("SAVED")', { timeout: 15_000 });
+    const md = readFileSync(path.join(vaultPath, 'concepts/lsm-vs-btree.md'), 'utf8');
+    assert.match(md, /range scans still touch every level\. \[S\d+\]/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-testid="ask-drawer"]', { state: 'detached' });
+  });
+
+  await step('Weekly Synthesis Digest: generate → digests/YYYY-Www.md → reader', async () => {
+    await page.click('[data-nav="radar"]');
+    await page.click('[data-testid="open-digest"]');
+    await page.waitForSelector('[data-testid="digest-view"]');
+    await page.click('[data-testid="digest-generate"]');
+    await page.waitForSelector('[data-testid="digest-reader"] h2', { timeout: 15_000 });
+    const reader = await page.locator('[data-testid="digest-reader"]').innerText();
+    for (const h of ['HIGHLIGHTS', 'CROSS-DOMAIN CONNECTIONS', 'BLIND SPOTS', 'MINI-PROJECT']) assert.match(reader, new RegExp(h));
+    const id = (await page.locator('[data-testid="digest-reader"] .kb-mono').first().innerText()).split(' ')[0]!;
+    assert.match(id, /^\d{4}-W\d{2}$/);
+    assert.ok(readdirSync(path.join(vaultPath, 'digests')).includes(`${id}.md`), `digests/${id}.md written`);
+    await page.screenshot({ path: path.join(shotsDir, 'phase6-digest.png') });
+  });
+
+  await step('06 Settings: MCP snippets copy a working launch command', async () => {
+    await page.click('[data-nav="settings"]');
+    await page.waitForSelector('[data-testid="settings-mcp"]');
+    await page.click('[data-testid="copy-claude-desktop"]');
+    await page.waitForSelector('[data-testid="copy-claude-desktop"]:has-text("COPIED")');
+    const copied = await app!.evaluate(({ clipboard }) => clipboard.readText());
+    const cfg = JSON.parse(copied) as { mcpServers: { 'foundry-kb': { command: string; args: string[]; env: Record<string, string> } } };
+    const server = cfg.mcpServers['foundry-kb'];
+    assert.equal(server.env.FOUNDRY_VAULT_PATH, vaultPath);
+    assert.ok(existsSync(server.args[0]!), `MCP entry point exists: ${server.args[0]}`);
+    assert.match(await page.locator('[data-testid="copy-claude-code"]').locator('..').locator('..').innerText(), /claude mcp add foundry-kb/);
+    await page.evaluate(() => document.querySelector('main')!.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(shotsDir, 'phase6-settings.png') });
+  });
+
   await step('no renderer errors or CSP violations', async () => {
     assert.deepEqual(consoleErrors, []);
   });
 
-  console.log(`\nDesktop e2e: ${passed} checks passed. Screenshots → ${path.relative(repoRoot, shotsDir)}/`);
+  console.log(`\nDesktop e2e: ${passed} checks passed (${secretsNote}). Screenshots → ${path.relative(repoRoot, shotsDir)}/`);
 } catch (err) {
   console.error('\nE2E FAILED:', err);
   if (consoleErrors.length) console.error('renderer errors:', consoleErrors);

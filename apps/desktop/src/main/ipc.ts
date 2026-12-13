@@ -3,6 +3,12 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import {
+  askVault,
+  AskTurnSchema,
+  generateDigest,
+  getDigest,
+  listDigests,
+  saveTakeaway,
   conceptGraph,
   createQuestion,
   getConceptDetail,
@@ -29,7 +35,10 @@ import {
   type AppInfo,
   type IngestUiRequest,
   type IngestUiResult,
+  type AskRunResult,
+  type DigestGenerateResult,
   type QuestionActionResult,
+  type SaveTakeawayUiResult,
   type RecallGradeResult,
   type RecallReviewResult,
   type RawSourceResult,
@@ -37,6 +46,7 @@ import {
   type VaultChangedEvent
 } from '../shared/api.js';
 import { resolveAppProviders } from './providers.js';
+import { registerSettingsIpc } from './settings.js';
 
 /** Register every renderer → main IPC handler. All inputs are validated with Zod. */
 
@@ -292,6 +302,50 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
       return { ok: true, id: r.question.id };
     })
   );
+
+  // ---- Phase 6: Ask My Vault, Weekly Digest, Settings --------------------
+  handle(IPC.askRun, async (runId: unknown, question: unknown, history: unknown): Promise<AskRunResult> => {
+    const rid = z.string().min(1).max(100).parse(runId);
+    const providers = resolveAppProviders(ctx.vault.config());
+    if (!providers.chat) return { ok: false, error: 'No in-app LLM configured — add a provider in 06 / Settings.' };
+    try {
+      const res = await askVault(
+        ctx,
+        { question: z.string().max(4000).parse(question), history: z.array(AskTurnSchema).max(40).parse(history) },
+        { chat: providers.chat, embedder: providers.embedder, onToken: (text) => broadcast(IPC.evAskToken, { runId: rid, text }) }
+      );
+      return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  handle(IPC.askSaveTakeaway, async (raw: unknown): Promise<SaveTakeawayUiResult> => {
+    try {
+      const { embedder } = resolveAppProviders(ctx.vault.config());
+      const res = await saveTakeaway(ctx, raw as Parameters<typeof saveTakeaway>[1], { embedder });
+      broadcast(IPC.evVaultChanged, { reason: 'ingest', entityType: 'source', entityId: res.sourceId } satisfies VaultChangedEvent);
+      return { ok: true, sourceId: res.sourceId, commit: res.commit };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  handle(IPC.digestsList, () => listDigests(ctx.db));
+  handle(IPC.digestsGet, (id: unknown) => getDigest(ctx.vault, z.string().regex(/^\d{4}-W\d{2}$/).parse(id)));
+  handle(IPC.digestsGenerate, async (): Promise<DigestGenerateResult> => {
+    const { chat } = resolveAppProviders(ctx.vault.config());
+    if (!chat) return { ok: false, error: 'No in-app LLM configured — add a provider in 06 / Settings.' };
+    try {
+      const res = await generateDigest(ctx, { chat });
+      broadcast(IPC.evVaultChanged, { reason: 'edit', entityType: 'digest', entityId: res.digest.id } satisfies VaultChangedEvent);
+      return { ok: true, id: res.digest.id, replaced: res.replaced };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  registerSettingsIpc({ ctx, broadcast });
 
   handle(IPC.revealInFinder, (rel: unknown) => {
     const abs = path.resolve(ctx.vault.root, z.string().parse(rel));

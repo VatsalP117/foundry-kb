@@ -17,6 +17,17 @@ function readAll(): Record<string, string> {
   }
 }
 
+/** Which OS store protects the keys: keychain (macOS), dpapi (Windows), or the Linux backend name. */
+export function secretBackend(): string {
+  if (process.platform === 'darwin') return 'keychain';
+  if (process.platform === 'win32') return 'dpapi';
+  try {
+    return safeStorage.getSelectedStorageBackend();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export function secretsAvailable(): boolean {
   return safeStorage.isEncryptionAvailable();
 }

@@ -5,6 +5,8 @@ export function Titlebar() {
   const info = useApp((s) => s.info);
   const theme = useApp((s) => s.theme);
   const setTheme = useApp((s) => s.setTheme);
+  const askOpen = useApp((s) => s.askOpen);
+  const setAskOpen = useApp((s) => s.setAskOpen);
   const setSearchOpen = useApp((s) => s.setSearchOpen);
   const openIngest = useApp((s) => s.openIngest);
   const isMac = window.foundry.platform === 'darwin';
@@ -74,6 +76,19 @@ export function Titlebar() {
             MCP IDLE
           </div>
         )}
+        <button
+          type="button"
+          data-testid="open-ask"
+          title="Ask My Vault"
+          onClick={() => setAskOpen(!askOpen)}
+          className="px-2.5 py-1 rounded-md border kb-mono text-xs kb-interactive"
+          style={{
+            borderColor: askOpen ? 'var(--kb-accent-border)' : 'var(--kb-border)',
+            color: askOpen ? 'var(--kb-accent)' : 'var(--kb-text-2)'
+          }}
+        >
+          ASK {isMac ? '⌘J' : 'Ctrl J'}
+        </button>
         <button
           type="button"
           data-testid="theme-toggle"

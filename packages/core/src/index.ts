@@ -28,3 +28,5 @@ export * from './llm/resolve.js';
 export * from './graph.js';
 export * from './pipelines/recall.js';
 export * from './pipelines/questions.js';
+export * from './pipelines/chat.js';
+export * from './pipelines/digest.js';

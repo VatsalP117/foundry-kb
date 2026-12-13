@@ -226,6 +226,33 @@ export function heuristicResponder(messages: ChatMessage[], options: ChatOptions
   const system = messages.find((m) => m.role === 'system')?.content ?? '';
   if (system.includes('Feynman recall grader')) return heuristicFeynmanResponder(messages);
   if (system.includes('Open Question synthesizer')) return heuristicQuestionResponder(messages);
+  if (system.includes('"Ask My Vault"')) return heuristicAskResponder(messages);
+  if (system.includes('Weekly Synthesis Digest')) return heuristicDigestResponder(messages);
   void options;
   return heuristicIngestResponder(messages);
+}
+
+/** Offline "Ask My Vault": answers from the first retrieved concept with its citations. */
+export function heuristicAskResponder(messages: ChatMessage[]): string {
+  const system = messages.find((m) => m.role === 'system')?.content ?? '';
+  const block = /^### \[\[([a-z0-9-]+)\]\] — (.+?) \(/m.exec(system);
+  if (!block) return "Your vault doesn't cover this yet — try ingesting a source about it.";
+  const bullets = [...system.slice(block.index).matchAll(/^- (.+)$/gm)].slice(0, 2).map((m) => m[1] as string);
+  return [`From your vault, [[${block[1]}]] (${block[2]}) is the closest match.`, '', ...bullets.map((b) => `- ${b}`)].join('\n');
+}
+
+/** Offline digest writer. */
+export function heuristicDigestResponder(messages: ChatMessage[]): string {
+  const prompt = messages.find((m) => m.role === 'user' && m.content.includes('## Concepts touched this week'))?.content ?? '';
+  const week = /## Week (\S+)/.exec(prompt)?.[1] ?? 'this week';
+  const touched = [...prompt.matchAll(/^### ([a-z0-9-]+) — (.+?) \(/gm)].map((m) => ({ id: m[1] as string, title: m[2] as string }));
+  const older = [...prompt.matchAll(/^- ([a-z0-9-]+): /gm)].map((m) => m[1] as string);
+  const first = touched[0];
+  return JSON.stringify({
+    title: first ? `Week ${week}: ${first.title}` : `Week ${week}`,
+    highlights: touched.slice(0, 3).map((t) => `Deepened [[${t.id}]] — ${t.title}.`),
+    connections: first && older[0] ? [{ insight: `${first.title} shares failure modes with ${older[0]}.`, concepts: [first.id, older[0]] }] : [],
+    blind_spots: ['Most new claims rest on a single source.'],
+    project_prompt: first ? `Build a tiny benchmark that demonstrates the core trade-off in "${first.title}" and write up what surprised you.` : 'Write a one-page essay on what you learned.'
+  });
 }

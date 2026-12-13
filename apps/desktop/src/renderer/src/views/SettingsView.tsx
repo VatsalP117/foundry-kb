@@ -1,0 +1,486 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { ProfileDraft, ProviderPreset, ProviderProfile, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
+import { api } from '../lib/api';
+import { useApp } from '../store/app';
+
+const PRESET_ORDER: ProviderPreset[] = ['openai', 'openrouter', 'ollama', 'lmstudio', 'custom', 'claude-cli'];
+
+const inputStyle = { background: 'var(--kb-bg)', borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text)' };
+
+function Section(props: { code: string; title: string; note?: string; children: ReactNode; testId?: string }) {
+  return (
+    <section className="kb-card rounded-xl p-5 space-y-4" data-testid={props.testId}>
+      <div>
+        <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-text-3)' }}>
+          {props.code} // {props.title}
+        </div>
+        {props.note && (
+          <p className="text-xs mt-1" style={{ color: 'var(--kb-text-3)' }}>
+            {props.note}
+          </p>
+        )}
+      </div>
+      {props.children}
+    </section>
+  );
+}
+
+function Field(props: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="block space-y-1">
+      <span className="kb-mono text-xs uppercase" style={{ color: 'var(--kb-text-3)' }}>
+        {props.label}
+      </span>
+      {props.children}
+      {props.hint && (
+        <span className="block text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+          {props.hint}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function CopyBlock(props: { label: string; hint: string; text: string; testId: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span className="kb-mono text-xs" style={{ color: 'var(--kb-text)' }}>
+          {props.label}
+        </span>
+        <button
+          type="button"
+          data-testid={props.testId}
+          onClick={() => {
+            void api.copyToClipboard(props.text).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+          className="kb-mono text-xs px-2 py-0.5 rounded border kb-interactive"
+          style={{ borderColor: copied ? 'var(--kb-green)' : 'var(--kb-border)', color: copied ? 'var(--kb-green)' : 'var(--kb-text-2)' }}
+        >
+          {copied ? '✓ COPIED' : 'COPY'}
+        </button>
+      </div>
+      <pre className="kb-card-2 rounded-md p-3 kb-mono text-[11px] whitespace-pre-wrap break-all" style={{ color: 'var(--kb-text-2)' }}>
+        {props.text}
+      </pre>
+      <div className="text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+        {props.hint}
+      </div>
+    </div>
+  );
+}
+
+function draftFrom(p: ProviderProfile): ProfileDraft {
+  return {
+    id: p.id,
+    name: p.name,
+    preset: p.preset,
+    baseURL: p.baseURL,
+    chatModel: p.chatModel,
+    embeddingModel: p.embeddingModel,
+    headers: p.headers,
+    ...(p.cliPath ? { cliPath: p.cliPath } : {})
+  };
+}
+
+const headersToText = (h: Record<string, string>): string =>
+  Object.entries(h)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n');
+const textToHeaders = (t: string): Record<string, string> =>
+  Object.fromEntries(
+    t
+      .split('\n')
+      .map((l) => /^\s*([^:\s]+)\s*:\s*(.*)$/.exec(l))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => [m[1]!, m[2]!.trim()])
+  );
+
+/** Provider editor: presets, base URL, Keychain key, /v1/models discovery, Test Connection. */
+function ProfileEditor(props: { info: SettingsInfo; initial: ProfileDraft; hasKey: boolean; onDone: () => void }) {
+  const { info } = props;
+  const [draft, setDraft] = useState<ProfileDraft>(props.initial);
+  const [headersText, setHeadersText] = useState(headersToText(props.initial.headers));
+  const [apiKey, setApiKey] = useState('');
+  const [removeKey, setRemoveKey] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [status, setStatus] = useState<{ tone: 'ok' | 'err' | 'info'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'fetch' | 'test' | 'save' | null>(null);
+  const preset = info.presets[draft.preset];
+  const isCli = draft.preset === 'claude-cli';
+
+  const current = (): ProfileDraft => ({ ...draft, headers: textToHeaders(headersText) });
+  const keyArg = (): string | undefined => (removeKey ? '' : apiKey ? apiKey : undefined);
+
+  async function fetchModels(): Promise<void> {
+    setBusy('fetch');
+    const res = await api.settings.fetchModels(current(), apiKey || undefined);
+    setBusy(null);
+    if (res.ok) {
+      setModels(res.models ?? []);
+      setStatus({ tone: 'ok', text: `${res.models?.length ?? 0} models from ${draft.baseURL || 'provider'}/models` });
+    } else setStatus({ tone: 'err', text: res.error ?? 'failed' });
+  }
+
+  async function test(): Promise<void> {
+    setBusy('test');
+    const res: TestConnectionUiResult = await api.settings.test(current(), apiKey || undefined);
+    setBusy(null);
+    setStatus(
+      res.ok
+        ? {
+            tone: 'ok',
+            text: `CONNECTED · ${res.latencyMs}ms${res.reply ? ` · chat replied "${res.reply.slice(0, 40)}"` : ''}${res.embeddingDims ? ` · embeddings ${res.embeddingDims}-d` : ''}`
+          }
+        : { tone: 'err', text: `FAILED · ${res.error ?? 'unknown error'}` }
+    );
+    if (res.models?.length) setModels(res.models);
+  }
+
+  async function save(): Promise<void> {
+    setBusy('save');
+    const res = await api.settings.saveProfile(current(), keyArg());
+    setBusy(null);
+    if (res.ok) props.onDone();
+    else setStatus({ tone: 'err', text: res.error ?? 'failed' });
+  }
+
+  const modelInput = (field: 'chatModel' | 'embeddingModel', placeholder: string, testId: string) => (
+    <>
+      <input
+        list={`models-${field}`}
+        data-testid={testId}
+        value={draft[field]}
+        onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
+        placeholder={placeholder}
+        className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none"
+        style={inputStyle}
+      />
+      <datalist id={`models-${field}`}>
+        {models.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+    </>
+  );
+
+  return (
+    <div className="kb-card-2 rounded-lg p-4 space-y-3" data-testid="profile-editor">
+      <div className="flex items-center justify-between">
+        <span className="kb-mono text-xs" style={{ color: 'var(--kb-accent)' }}>
+          {draft.id ? 'EDIT' : 'NEW'} PROFILE · {preset.label.toUpperCase()}
+        </span>
+        <span className="kb-mono text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+          {preset.requiresKey ? 'API KEY REQUIRED' : isCli ? 'USES LOCAL `claude` LOGIN' : 'KEY OPTIONAL'}
+        </span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Field label="Name">
+          <input data-testid="profile-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="w-full px-2.5 py-1.5 rounded border text-sm outline-none" style={inputStyle} />
+        </Field>
+        {isCli ? (
+          <Field label="claude binary" hint="Leave empty to use `claude` from PATH. Runs `claude -p --output-format json`.">
+            <input value={draft.cliPath ?? ''} onChange={(e) => setDraft({ ...draft, cliPath: e.target.value })} placeholder="claude" className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none" style={inputStyle} />
+          </Field>
+        ) : (
+          <Field label="Base URL" hint="Any OpenAI-compatible endpoint (…/v1).">
+            <input data-testid="profile-baseurl" value={draft.baseURL} onChange={(e) => setDraft({ ...draft, baseURL: e.target.value })} placeholder="https://…/v1" className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none" style={inputStyle} />
+          </Field>
+        )}
+        {!isCli && (
+          <Field
+            label="API key"
+            hint={
+              info.secrets.available
+                ? `Encrypted with ${info.secrets.backend === 'keychain' ? 'the macOS Keychain' : `OS secure storage (${info.secrets.backend})`} — never written to the vault.`
+                : 'OS secure storage unavailable — keys cannot be saved on this machine.'
+            }
+          >
+            <input
+              type="password"
+              data-testid="profile-key"
+              value={apiKey}
+              disabled={removeKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder={props.hasKey ? '•••••••• stored — type to replace' : preset.requiresKey ? 'sk-…' : 'optional'}
+              className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none disabled:opacity-50"
+              style={inputStyle}
+            />
+            {props.hasKey && (
+              <span className="flex items-center gap-1.5 text-[11px] pt-1" style={{ color: 'var(--kb-text-3)' }}>
+                <input type="checkbox" checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} /> Remove stored key
+              </span>
+            )}
+          </Field>
+        )}
+        {!isCli && (
+          <Field label="Extra headers" hint="One per line, e.g. HTTP-Referer: https://example.com (non-secret).">
+            <textarea rows={2} value={headersText} onChange={(e) => setHeadersText(e.target.value)} className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none resize-none" style={inputStyle} />
+          </Field>
+        )}
+        <Field label="Chat / synthesis model">{modelInput('chatModel', preset.chatModel || 'pick after Fetch Models', 'profile-chat-model')}</Field>
+        {!isCli && <Field label="Embedding model" hint="Optional — empty means BM25-only search for this profile.">{modelInput('embeddingModel', preset.embeddingModel || 'optional', 'profile-embed-model')}</Field>}
+      </div>
+
+      {status && (
+        <div className="kb-mono text-xs" data-testid="profile-status" style={{ color: status.tone === 'ok' ? 'var(--kb-green)' : status.tone === 'err' ? 'var(--kb-accent)' : 'var(--kb-text-3)' }}>
+          {status.text}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex gap-2">
+          {!isCli && (
+            <button type="button" data-testid="profile-fetch" disabled={busy !== null} onClick={() => void fetchModels()} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-50" style={{ borderColor: 'var(--kb-border-strong)' }}>
+              {busy === 'fetch' ? 'FETCHING…' : 'FETCH MODELS'}
+            </button>
+          )}
+          <button type="button" data-testid="profile-test" disabled={busy !== null} onClick={() => void test()} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-50" style={{ borderColor: 'var(--kb-border-strong)' }}>
+            {busy === 'test' ? 'TESTING…' : 'TEST CONNECTION'}
+          </button>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={props.onDone} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}>
+            CANCEL
+          </button>
+          <button type="button" data-testid="profile-save" disabled={busy !== null} onClick={() => void save()} className="kb-mono text-xs px-4 py-1.5 rounded font-semibold disabled:opacity-50" style={{ background: 'var(--kb-accent)', color: '#09090b' }}>
+            {busy === 'save' ? 'SAVING…' : 'SAVE PROFILE'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 06 // SETTINGS */
+export function SettingsView() {
+  const refreshApp = useApp((s) => s.refresh);
+  const revealInFinder = (): void => void api.revealInFinder('.');
+  const [info, setInfo] = useState<SettingsInfo | null>(null);
+  const [editing, setEditing] = useState<{ draft: ProfileDraft; hasKey: boolean } | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  const load = async (): Promise<void> => setInfo(await api.settings.get());
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (!info) {
+    return (
+      <div className="max-w-4xl mx-auto kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }} data-testid="settings-view">
+        Loading settings…
+      </div>
+    );
+  }
+
+  const startNew = (preset: ProviderPreset): void => {
+    const d = info.presets[preset];
+    setEditing({
+      draft: { name: d.label, preset, baseURL: d.baseURL, chatModel: d.chatModel, embeddingModel: d.embeddingModel, headers: d.defaultHeaders ?? {} },
+      hasKey: false
+    });
+  };
+  const afterChange = async (): Promise<void> => {
+    setEditing(null);
+    await load();
+    await refreshApp();
+  };
+  const setActive = async (chat: string | null, embedding: string | null): Promise<void> => {
+    await api.settings.setActive(chat, embedding);
+    await afterChange();
+  };
+
+  const selectStyle = { ...inputStyle } as const;
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-5" data-testid="settings-view">
+      <div>
+        <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
+          06 // SETTINGS
+        </div>
+        <h1 className="text-xl font-semibold tracking-tight mt-1">Vault, In-App LLM Providers & MCP Connections</h1>
+      </div>
+
+      <Section code="A" title="VAULT" note="Plain Markdown + Git is the source of truth; the SQLite index is rebuilt from it.">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="kb-mono text-sm truncate" data-testid="settings-vault-path">
+              {info.vaultDisplay}
+            </div>
+            <div className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
+              GIT: {info.git.isRepo ? `${info.git.branch ?? 'HEAD'} · ${info.git.clean ? 'clean' : `${info.git.modified.length} uncommitted`}` : 'not a repository'}
+              {info.vaultFromEnv ? ' · SET BY FOUNDRY_VAULT_PATH' : ''}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={revealInFinder} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border-strong)' }}>
+              {window.foundry.platform === 'darwin' ? 'REVEAL IN FINDER' : 'SHOW FOLDER'}
+            </button>
+            <button
+              type="button"
+              disabled={info.vaultFromEnv || picking}
+              title={info.vaultFromEnv ? 'Unset FOUNDRY_VAULT_PATH to choose a folder here' : 'Choose another folder; the app restarts on it'}
+              onClick={() => {
+                setPicking(true);
+                void api.settings.chooseVault().finally(() => setPicking(false));
+              }}
+              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-40"
+              style={{ borderColor: 'var(--kb-border-strong)' }}
+            >
+              CHANGE FOLDER…
+            </button>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        code="B"
+        title="IN-APP LLM PROVIDERS"
+        note="Any OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama, LM Studio, LiteLLM, Groq, …) or the local Claude CLI. Profiles live in .foundry/config.json; keys never do."
+        testId="settings-providers"
+      >
+        {info.envOverride && (
+          <div className="kb-accent-card rounded-lg px-3 py-2 kb-mono text-xs" style={{ color: 'var(--kb-accent)' }} data-testid="env-override">
+            ENV OVERRIDE ACTIVE ({info.envOverride}) — the app uses FOUNDRY_LLM_* until you unset them.
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Field label="Chat / synthesis profile">
+            <select
+              data-testid="active-chat"
+              value={info.activeChatProfileId ?? ''}
+              onChange={(e) => void setActive(e.target.value || null, info.activeEmbeddingProfileId)}
+              className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none"
+              style={selectStyle}
+            >
+              <option value="">None — capture-only ingest</option>
+              {info.providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.chatModel || '(no model)'}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Embedding profile">
+            <select
+              data-testid="active-embed"
+              value={info.activeEmbeddingProfileId ?? ''}
+              onChange={(e) => void setActive(info.activeChatProfileId, e.target.value || null)}
+              className="w-full px-2.5 py-1.5 rounded border kb-mono text-xs outline-none"
+              style={selectStyle}
+            >
+              <option value="">None — BM25 keyword search only</option>
+              {info.providers
+                .filter((p) => p.embeddingModel)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.embeddingModel}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        </div>
+
+        <div className="space-y-2">
+          {info.providers.length === 0 && !editing && (
+            <div className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
+              No providers yet — add one below.
+            </div>
+          )}
+          {info.providers.map((p) => (
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5" style={{ borderColor: 'var(--kb-border)' }} data-profile={p.id}>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold flex items-center gap-2">
+                  {p.name}
+                  {info.activeChatProfileId === p.id && (
+                    <span className="kb-mono text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'var(--kb-accent-soft)', color: 'var(--kb-accent)' }}>
+                      CHAT
+                    </span>
+                  )}
+                  {info.activeEmbeddingProfileId === p.id && (
+                    <span className="kb-mono text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'var(--kb-blue-soft)', color: 'var(--kb-blue)' }}>
+                      EMBED
+                    </span>
+                  )}
+                </div>
+                <div className="kb-mono text-xs truncate" style={{ color: 'var(--kb-text-3)' }}>
+                  {info.presets[p.preset].label} · {p.preset === 'claude-cli' ? p.cliPath || 'claude' : p.baseURL} · {p.chatModel || '—'}
+                  {p.embeddingModel ? ` / ${p.embeddingModel}` : ''} · {p.hasApiKey ? '🔒 KEY STORED' : 'NO KEY'}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditing({ draft: draftFrom(p), hasKey: p.hasApiKey })} className="kb-mono text-xs px-2.5 py-1 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border)' }}>
+                  EDIT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm(`Delete provider "${p.name}" and its stored key?`)) void api.settings.deleteProfile(p.id).then(afterChange);
+                  }}
+                  className="kb-mono text-xs px-2.5 py-1 rounded border kb-interactive"
+                  style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}
+                >
+                  DELETE
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {editing ? (
+          <ProfileEditor key={editing.draft.id ?? editing.draft.preset} info={info} initial={editing.draft} hasKey={editing.hasKey} onDone={() => void afterChange()} />
+        ) : (
+          <div className="space-y-2">
+            <div className="kb-mono text-xs uppercase" style={{ color: 'var(--kb-text-3)' }}>
+              + ADD PROVIDER FROM PRESET
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {PRESET_ORDER.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  data-preset={preset}
+                  onClick={() => startNew(preset)}
+                  className="text-left rounded-lg border px-3 py-2 kb-interactive"
+                  style={{ borderColor: 'var(--kb-border)' }}
+                >
+                  <div className="text-xs font-semibold">{info.presets[preset].label}</div>
+                  <div className="kb-mono text-[11px] truncate" style={{ color: 'var(--kb-text-3)' }}>
+                    {info.presets[preset].baseURL || (preset === 'claude-cli' ? 'claude -p' : 'your URL')}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        code="C"
+        title="MCP CONNECTIONS"
+        note="Let Claude Code, Claude Desktop or Antigravity read and write this vault through the 8 kb_* tools. Their activity appears live on the Radar."
+        testId="settings-mcp"
+      >
+        <CopyBlock label="CLAUDE CODE" hint="Run once in a terminal." text={info.mcp.claudeCode} testId="copy-claude-code" />
+        <CopyBlock
+          label="CLAUDE DESKTOP"
+          hint="Merge into ~/Library/Application Support/Claude/claude_desktop_config.json, then restart Claude Desktop."
+          text={info.mcp.json}
+          testId="copy-claude-desktop"
+        />
+        <CopyBlock label="ANTIGRAVITY" hint="Agent panel → MCP Servers → Manage → View raw config, then merge into mcpServers." text={info.mcp.json} testId="copy-antigravity" />
+        <p className="text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+          {info.mcp.packaged
+            ? 'Uses the app binary as Node (ELECTRON_RUN_AS_NODE), so no separate Node.js install is needed.'
+            : 'Development build: requires `pnpm build` so packages/mcp-server/dist exists.'}{' '}
+          Keys stored here are not readable by the MCP server: host AIs pass their own synthesis, or add FOUNDRY_LLM_* to the env block.
+        </p>
+      </Section>
+    </div>
+  );
+}

@@ -6,7 +6,8 @@ const NAV_ITEMS: Array<{ id: ViewId; code: string; label: string }> = [
   { id: 'wiki', code: '02', label: 'Living Wiki' },
   { id: 'graph', code: '03', label: 'Domain DAG' },
   { id: 'recall', code: '04', label: 'Daily Recall' },
-  { id: 'questions', code: '05', label: 'Open Questions' }
+  { id: 'questions', code: '05', label: 'Open Questions' },
+  { id: 'settings', code: '06', label: 'Settings' }
 ];
 
 export function Sidebar() {

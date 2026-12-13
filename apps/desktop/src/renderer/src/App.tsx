@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AskDrawer } from './components/AskDrawer';
 import { IngestModal } from './components/IngestModal';
 import { SearchPalette } from './components/SearchPalette';
 import { Sidebar } from './components/Sidebar';
@@ -6,10 +7,12 @@ import { SourceViewer } from './components/SourceViewer';
 import { Titlebar } from './components/Titlebar';
 import { api } from './lib/api';
 import { useApp } from './store/app';
+import { DigestView } from './views/DigestView';
 import { GraphView } from './views/GraphView';
 import { QuestionsView } from './views/QuestionsView';
 import { RecallView } from './views/RecallView';
 import { RadarView } from './views/RadarView';
+import { SettingsView } from './views/SettingsView';
 import { WikiView } from './views/WikiView';
 
 const INGESTIBLE = /\.(x?html?|md|markdown|txt)$/i;
@@ -21,6 +24,7 @@ export function App() {
   const ingestOpen = useApp((s) => s.ingestOpen);
   const viewingSourceId = useApp((s) => s.viewingSourceId);
   const loadError = useApp((s) => s.loadError);
+  const askOpen = useApp((s) => s.askOpen);
 
   useEffect(() => {
     const { refresh, pushActivity } = useApp.getState();
@@ -46,6 +50,10 @@ export function App() {
         e.preventDefault();
         const s = useApp.getState();
         s.setSearchOpen(!s.searchOpen);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        const s = useApp.getState();
+        s.setAskOpen(!s.askOpen);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -78,8 +86,11 @@ export function App() {
           {view === 'graph' && <GraphView />}
           {view === 'recall' && <RecallView />}
           {view === 'questions' && <QuestionsView />}
+          {view === 'digests' && <DigestView />}
+          {view === 'settings' && <SettingsView />}
         </main>
       </div>
+      {askOpen && <AskDrawer />}
       {searchOpen && <SearchPalette />}
       {ingestOpen && <IngestModal />}
       {viewingSourceId && <SourceViewer sourceId={viewingSourceId} />}

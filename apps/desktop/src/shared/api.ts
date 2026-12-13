@@ -4,6 +4,15 @@
  */
 import type {
   ActivityRow,
+  AskCitation,
+  AskContextConcept,
+  AskTurn,
+  ConnectionTestResult,
+  Digest,
+  DigestSummary,
+  PresetDefaults,
+  ProviderPreset,
+  ProviderProfile,
   ConceptGraph,
   FeynmanGrade,
   GraphEdge,
@@ -26,6 +35,15 @@ import type {
 
 export type {
   ActivityRow,
+  AskCitation,
+  AskContextConcept,
+  AskTurn,
+  ConnectionTestResult,
+  Digest,
+  DigestSummary,
+  PresetDefaults,
+  ProviderPreset,
+  ProviderProfile,
   ConceptGraph,
   FeynmanGrade,
   GraphEdge,
@@ -67,11 +85,25 @@ export const IPC = {
   questionsCreate: 'questions:create',
   questionsResynthesize: 'questions:resynthesize',
   questionsSetStatus: 'questions:set-status',
+  askRun: 'ask:run',
+  askSaveTakeaway: 'ask:save-takeaway',
+  digestsList: 'digests:list',
+  digestsGet: 'digests:get',
+  digestsGenerate: 'digests:generate',
+  settingsGet: 'settings:get',
+  settingsSaveProfile: 'settings:save-profile',
+  settingsDeleteProfile: 'settings:delete-profile',
+  settingsSetActive: 'settings:set-active',
+  settingsFetchModels: 'settings:fetch-models',
+  settingsTest: 'settings:test',
+  settingsChooseVault: 'settings:choose-vault',
+  clipboardWrite: 'clipboard:write',
   // main → renderer events
   evVaultChanged: 'vault:changed',
   evActivity: 'activity:new',
   evIngestTrace: 'ingest:trace',
-  evRecallToken: 'recall:token'
+  evRecallToken: 'recall:token',
+  evAskToken: 'ask:token'
 } as const;
 
 export interface AgentConnection {
@@ -192,6 +224,81 @@ export interface QuestionActionResult {
   added?: string[];
 }
 
+export interface AskRunResult {
+  ok: boolean;
+  error?: string;
+  answer?: string;
+  concepts?: AskContextConcept[];
+  citations?: AskCitation[];
+  mode?: 'hybrid' | 'bm25' | 'vector';
+}
+
+export interface SaveTakeawayUiResult {
+  ok: boolean;
+  error?: string;
+  sourceId?: string;
+  commit?: string | null;
+}
+
+export interface DigestGenerateResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+  replaced?: boolean;
+}
+
+/** Editable fields of a provider profile (id absent = new profile). */
+export interface ProfileDraft {
+  id?: string;
+  name: string;
+  preset: ProviderPreset;
+  baseURL: string;
+  chatModel: string;
+  embeddingModel: string;
+  headers: Record<string, string>;
+  cliPath?: string;
+}
+
+export interface McpSetup {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  /** Claude Desktop / Antigravity `mcpServers` JSON. */
+  json: string;
+  /** One-line `claude mcp add …` command. */
+  claudeCode: string;
+  packaged: boolean;
+}
+
+export interface SettingsInfo {
+  vaultPath: string;
+  vaultDisplay: string;
+  vaultFromEnv: boolean;
+  git: GitStatusSummary;
+  providers: ProviderProfile[];
+  activeChatProfileId: string | null;
+  activeEmbeddingProfileId: string | null;
+  /** Set when FOUNDRY_LLM_* environment variables override the saved profiles. */
+  envOverride: string | null;
+  secrets: { available: boolean; backend: string };
+  presets: Record<ProviderPreset, PresetDefaults>;
+  mcp: McpSetup;
+}
+
+export interface ProfileActionResult {
+  ok: boolean;
+  error?: string;
+  profile?: ProviderProfile;
+}
+
+export interface FetchModelsResult {
+  ok: boolean;
+  error?: string;
+  models?: string[];
+}
+
+export type TestConnectionUiResult = ConnectionTestResult & { embeddingDims?: number };
+
 export interface FoundryApi {
   platform: NodeJS.Platform;
   appInfo(): Promise<AppInfo>;
@@ -212,6 +319,27 @@ export interface FoundryApi {
     setStatus(id: string, status: 'active' | 'answered' | 'parked'): Promise<QuestionActionResult>;
   };
   graph(domain?: string | null): Promise<ConceptGraph>;
+  ask: {
+    run(runId: string, question: string, history: AskTurn[]): Promise<AskRunResult>;
+    saveTakeaway(input: { conceptId: string; takeaway: string; question: string; answer: string }): Promise<SaveTakeawayUiResult>;
+    onToken(listener: (message: { runId: string; text: string }) => void): Unsubscribe;
+  };
+  digests: {
+    list(): Promise<DigestSummary[]>;
+    get(id: string): Promise<Digest | null>;
+    generate(): Promise<DigestGenerateResult>;
+  };
+  settings: {
+    get(): Promise<SettingsInfo>;
+    /** apiKey: undefined keeps the stored key, '' removes it, a string replaces it. */
+    saveProfile(draft: ProfileDraft, apiKey?: string): Promise<ProfileActionResult>;
+    deleteProfile(id: string): Promise<ProfileActionResult>;
+    setActive(chat: string | null, embedding: string | null): Promise<ProfileActionResult>;
+    fetchModels(draft: ProfileDraft, apiKey?: string): Promise<FetchModelsResult>;
+    test(draft: ProfileDraft, apiKey?: string): Promise<TestConnectionUiResult>;
+    chooseVault(): Promise<{ changed: boolean; path?: string }>;
+  };
+  copyToClipboard(text: string): Promise<void>;
   recall: {
     queue(): Promise<RecallCard[]>;
     card(drillId: string): Promise<RecallCard | null>;

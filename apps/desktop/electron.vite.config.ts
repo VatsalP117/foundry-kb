@@ -44,9 +44,16 @@ function cspPlugin(): Plugin {
 export default defineConfig({
   main: {
     build: {
-      // @foundry/core and its native deps (better-sqlite3) stay external and load from node_modules.
+      // Only `dependencies` (the native better-sqlite3) stay external; the workspace packages
+      // (@foundry/core, @foundry/mcp-server) and their pure-JS deps are bundled, so the packaged
+      // app needs nothing from the monorepo.
       externalizeDeps: true,
-      rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } }
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          mcp: resolve(__dirname, 'src/main/mcp.ts')
+        }
+      }
     }
   },
   preload: {

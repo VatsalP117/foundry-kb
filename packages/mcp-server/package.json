@@ -29,6 +29,9 @@
     ".": {
       "types": "./dist/lib.d.ts",
       "import": "./dist/lib.js"
+    },
+    "./cli": {
+      "import": "./dist/index.js"
     }
   }
 }

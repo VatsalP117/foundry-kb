@@ -1,0 +1,28 @@
+# Local macOS packaging: pnpm --filter desktop build:mac → release/Foundry KB-<version>-<arch>.dmg (+ .app)
+appId: dev.foundry.kb
+productName: Foundry KB
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# Native SQLite binding must live outside the asar archive.
+asarUnpack:
+  - '**/*.node'
+npmRebuild: false
+mac:
+  target:
+    - target: dmg
+    - target: dir
+  category: public.app-category.education
+  # Unsigned local build unless CSC_LINK / a Developer ID identity is configured.
+  identity: null
+  hardenedRuntime: false
+  darkModeSupport: true
+dmg:
+  title: Foundry KB
+linux:
+  target: dir
+  executableName: foundry-kb
+  category: Education

@@ -22,15 +22,38 @@ const RATING_MAP: Record<RecallRating, Grade> = {
 
 const scheduler = fsrs({ enable_fuzz: false });
 
-/** Retention status bands used by the Mastery Radar (matches the UI mockup). */
+/**
+ * Retention status bands used by the Mastery Radar.
+ *
+ * FSRS schedules a review when recall probability decays to the target
+ * retention (~90%), so raw retrievability barely moves between reviews. The
+ * radar therefore bands on the review schedule instead: a due card is
+ * `decaying`, a card past half its current interval is `cooling`.
+ */
 export type RetentionStatus = 'decaying' | 'cooling' | 'fresh' | 'new' | 'reference';
 
-export function retentionStatus(percent: number | null, isNew = false): RetentionStatus {
-  if (percent === null) return 'reference';
-  if (isNew) return 'new';
-  if (percent < 45) return 'decaying';
-  if (percent < 72) return 'cooling';
+export function retentionStatus(
+  freshness: number | null,
+  options: { isNew?: boolean; dueNow?: boolean } = {}
+): RetentionStatus {
+  if (freshness === null) return 'reference';
+  if (options.isNew) return 'new';
+  if (options.dueNow || freshness <= 0) return 'decaying';
+  if (freshness < 50) return 'cooling';
   return 'fresh';
+}
+
+/**
+ * Share (0–100) of the card's current review interval still remaining:
+ * 100 right after a review, 0 when due (or overdue). New cards are 0.
+ */
+export function freshnessPercent(state: FsrsCardState, now: Date = new Date()): number {
+  if (state.state === State.New || !state.last_review) return 0;
+  const last = new Date(state.last_review).getTime();
+  const due = new Date(state.due).getTime();
+  const interval = due - last;
+  if (interval <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(1, (due - now.getTime()) / interval)) * 100);
 }
 
 /** Probability (0–100) the learner can still recall this card right now. */

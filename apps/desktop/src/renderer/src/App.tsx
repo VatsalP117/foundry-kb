@@ -1,0 +1,84 @@
+import { useEffect } from 'react';
+import { IngestModal } from './components/IngestModal';
+import { SearchPalette } from './components/SearchPalette';
+import { Sidebar } from './components/Sidebar';
+import { SourceViewer } from './components/SourceViewer';
+import { Titlebar } from './components/Titlebar';
+import { api } from './lib/api';
+import { useApp } from './store/app';
+import { PhaseFiveView } from './views/PhaseFiveView';
+import { RadarView } from './views/RadarView';
+import { WikiView } from './views/WikiView';
+
+const INGESTIBLE = /\.(x?html?|md|markdown|txt)$/i;
+
+export function App() {
+  const theme = useApp((s) => s.theme);
+  const view = useApp((s) => s.view);
+  const searchOpen = useApp((s) => s.searchOpen);
+  const ingestOpen = useApp((s) => s.ingestOpen);
+  const viewingSourceId = useApp((s) => s.viewingSourceId);
+  const loadError = useApp((s) => s.loadError);
+
+  useEffect(() => {
+    const { refresh, pushActivity } = useApp.getState();
+    void refresh();
+    // Coalesce bursts of watcher events (an ingest touches several files).
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = (): void => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void useApp.getState().refresh(), 150);
+    };
+    const offVault = api.onVaultChanged(scheduleRefresh);
+    const offActivity = api.onActivity(pushActivity);
+    return () => {
+      offVault();
+      offActivity();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const s = useApp.getState();
+        s.setSearchOpen(!s.searchOpen);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Drop an article anywhere on the window → ingest modal with the file prefilled.
+  const onDragOver = (e: React.DragEvent): void => e.preventDefault();
+  const onDrop = (e: React.DragEvent): void => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const p = api.pathForFile(file);
+    if (INGESTIBLE.test(p)) useApp.getState().openIngest(p);
+  };
+
+  return (
+    <div className="kb-shell h-full flex flex-col" data-testid="app-shell" data-theme={theme} onDragOver={onDragOver} onDrop={onDrop}>
+      <Titlebar />
+      <div className="flex flex-1 min-h-0">
+        <Sidebar />
+        <main className="flex-1 min-w-0 overflow-y-auto kb-scroll kb-dot-bg p-4 sm:p-6">
+          {loadError && (
+            <div className="kb-accent-card rounded-lg p-3 mb-4 kb-mono text-xs" style={{ color: 'var(--kb-accent)' }}>
+              Could not load the vault index: {loadError}
+            </div>
+          )}
+          {view === 'radar' && <RadarView />}
+          {view === 'wiki' && <WikiView />}
+          {(view === 'graph' || view === 'recall' || view === 'questions') && <PhaseFiveView view={view} />}
+        </main>
+      </div>
+      {searchOpen && <SearchPalette />}
+      {ingestOpen && <IngestModal />}
+      {viewingSourceId && <SourceViewer sourceId={viewingSourceId} />}
+    </div>
+  );
+}

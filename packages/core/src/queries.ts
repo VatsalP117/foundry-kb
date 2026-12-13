@@ -1,6 +1,6 @@
 import { hybridSearch, type SearchOptions } from './db/search.js';
 import type { DB } from './db/sqlite.js';
-import { listDrills, retentionStatus, retrievabilityPercent, previewIntervals, type DrillRow, type RecallRating, type RetentionStatus } from './retention/scheduler.js';
+import { freshnessPercent, listDrills, retentionStatus, retrievabilityPercent, previewIntervals, type DrillRow, type RecallRating, type RetentionStatus } from './retention/scheduler.js';
 import type { Concept, ConceptKind, ConceptLayer, Maturity, QuestionStatus, SourceType } from './vault/schema.js';
 import type { Vault } from './vault/vault.js';
 
@@ -23,6 +23,8 @@ export interface ConceptSummary {
   drillCount: number;
   /** 0–100 recall probability (lowest across drills); null for reference / undrilled concepts. */
   retention: number | null;
+  /** 0–100 share of the weakest drill's review interval still remaining (0 = due); null when undrilled. */
+  freshness: number | null;
   status: RetentionStatus;
   /** Days of FSRS stability of the weakest drill. */
   stabilityDays: number | null;
@@ -53,14 +55,17 @@ function summarize(db: DB, row: ConceptRow, drills: DrillRow[], now: Date): Conc
   ).n;
   const linkCount = (db.prepare('SELECT COUNT(*) n FROM concept_links WHERE from_concept_id = ?').get(row.id) as { n: number }).n;
   let retention: number | null = null;
+  let freshness: number | null = null;
   let stabilityDays: number | null = null;
   let nextDue: string | null = null;
   let allNew = drills.length > 0;
   for (const d of drills) {
     const r = retrievabilityPercent(d.state, now);
     if (d.state.state !== 0) allNew = false;
-    if (retention === null || r < retention) {
-      retention = r;
+    const f = freshnessPercent(d.state, now);
+    if (retention === null || r < retention) retention = r;
+    if (freshness === null || f < freshness) {
+      freshness = f;
       stabilityDays = Math.round(d.state.stability * 10) / 10;
     }
     if (nextDue === null || d.state.due < nextDue) nextDue = d.state.due;
@@ -78,7 +83,11 @@ function summarize(db: DB, row: ConceptRow, drills: DrillRow[], now: Date): Conc
     linkCount,
     drillCount: drills.length,
     retention,
-    status: drills.length === 0 ? 'reference' : retentionStatus(retention, allNew),
+    freshness,
+    status:
+      drills.length === 0
+        ? 'reference'
+        : retentionStatus(freshness, { isNew: allNew, dueNow: nextDue !== null && nextDue <= now.toISOString() }),
     stabilityDays,
     nextDue,
     dueNow: nextDue !== null && nextDue <= now.toISOString(),
@@ -338,7 +347,7 @@ export async function getContextBrief(
 
   const gaps: string[] = [];
   for (const c of concepts) {
-    if (c.status === 'decaying') gaps.push(`"${c.title}" is decaying (${c.retention}% recall) — worth a quick refresher.`);
+    if (c.status === 'decaying') gaps.push(`"${c.title}" is due for review (${c.retention}% recall) — worth a quick refresher.`);
     if (c.maturity === 'captured') gaps.push(`"${c.title}" was only captured, not yet synthesized from multiple sources.`);
     if (!c.myTake) gaps.push(`No personal take recorded yet for "${c.title}".`);
   }

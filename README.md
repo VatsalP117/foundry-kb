@@ -93,3 +93,29 @@ Claude Code: `claude mcp add foundry-kb -e FOUNDRY_VAULT_PATH=$HOME/FoundryVault
 `kb_ingest` works without any LLM when the host AI passes `pre_synthesized`; otherwise it uses the
 `FOUNDRY_LLM_*` variables above (add them to the `env` block), or captures the source only.
 API keys stored in the desktop app's macOS Keychain are not readable by the MCP server.
+
+### Desktop app (Phase 4)
+
+Electron + React 19 + Tailwind v4 + Zustand. Run on your Mac:
+
+```bash
+pnpm install && pnpm build                 # builds @foundry/core + MCP server
+pnpm --filter desktop dev                  # hot-reloading app (opens ~/FoundryVault, seeded on first launch)
+FOUNDRY_VAULT_PATH=/tmp/try-vault pnpm --filter desktop dev   # use a throwaway vault instead
+pnpm --filter desktop e2e                  # build + Playwright end-to-end check (offline mock LLM)
+```
+
+- **Vault location:** `FOUNDRY_VAULT_PATH` → `vaultPath` in the app's `settings.json` (userData) → `~/FoundryVault`.
+  A brand-new vault is seeded with the sample knowledge base; an existing one is never touched.
+- **In-app LLM:** until the Settings screen lands (Phase 6), set the same `FOUNDRY_LLM_*` variables as the smoke
+  test before `pnpm --filter desktop dev`. Without them, ingest captures sources only and search is BM25-only.
+  Keys entered later through Settings are encrypted with macOS Keychain (`safeStorage`) in the app's userData,
+  never in the vault.
+- **What works:** 01 Mastery Radar (KPIs, domain filter, decay-first / most-sourced sort, freshness tiles, live MCP
+  activity), 02 Living Wiki (editable Δ My Take → Markdown + Git commit, synthesis with `[S#]` chips, nuances,
+  drills, linked concepts/questions, RAW SOURCES in a sandboxed iframe), ⌘K hybrid search, + INGEST (drop / choose
+  an `.html`, URL, or pasted AI chat, with a live pipeline trace), dark / warm light theme.
+  03 DAG, 04 Recall and 05 Questions show their underlying data and are completed in Phase 5.
+- **Radar status bands:** FSRS schedules a review when recall probability falls to ~90%, so the tiles band on the
+  schedule: **decaying** = due now, **cooling** = past half its review interval, **fresh** otherwise. The bar shows
+  how much of the interval is left; the number is the FSRS recall probability.

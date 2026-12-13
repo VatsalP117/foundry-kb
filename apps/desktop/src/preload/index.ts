@@ -1,0 +1,38 @@
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
+import { IPC, type FoundryApi, type Unsubscribe } from '../shared/api.js';
+
+/** Typed, minimal bridge: the renderer never gets raw ipcRenderer or Node access. */
+
+function subscribe<T>(channel: string, listener: (payload: T) => void): Unsubscribe {
+  const wrapped = (_e: IpcRendererEvent, payload: T): void => listener(payload);
+  ipcRenderer.on(channel, wrapped);
+  return () => ipcRenderer.removeListener(channel, wrapped);
+}
+
+const api: FoundryApi = {
+  platform: process.platform,
+  appInfo: () => ipcRenderer.invoke(IPC.appInfo),
+  concepts: {
+    list: () => ipcRenderer.invoke(IPC.conceptsList),
+    get: (id) => ipcRenderer.invoke(IPC.conceptsGet, id),
+    updateDelta: (id, delta) => ipcRenderer.invoke(IPC.conceptsUpdateDelta, id, delta)
+  },
+  sources: {
+    raw: (id) => ipcRenderer.invoke(IPC.sourceRaw, id)
+  },
+  search: (query, options) => ipcRenderer.invoke(IPC.search, query, options),
+  radar: () => ipcRenderer.invoke(IPC.radar),
+  questions: { list: () => ipcRenderer.invoke(IPC.questionsList) },
+  activity: { list: (limit) => ipcRenderer.invoke(IPC.activityList, limit) },
+  ingest: {
+    run: (request) => ipcRenderer.invoke(IPC.ingestRun, request),
+    pickFile: () => ipcRenderer.invoke(IPC.ingestPickFile),
+    onTrace: (listener) => subscribe(IPC.evIngestTrace, listener)
+  },
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  revealInFinder: (rel) => ipcRenderer.invoke(IPC.revealInFinder, rel),
+  onVaultChanged: (listener) => subscribe(IPC.evVaultChanged, listener),
+  onActivity: (listener) => subscribe(IPC.evActivity, listener)
+};
+
+contextBridge.exposeInMainWorld('foundry', api);

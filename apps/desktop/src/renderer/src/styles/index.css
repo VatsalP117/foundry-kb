@@ -1,0 +1,145 @@
+@import 'tailwindcss';
+
+/* Factory design tokens — copied from docs/ui-mockup.html. */
+.kb-shell {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --kb-bg: #08080a;
+  --kb-surface: #0f0f12;
+  --kb-surface-2: #15151a;
+  --kb-surface-hover: #1b1b22;
+  --kb-border: #232329;
+  --kb-border-strong: #32323b;
+  --kb-text: #f4f4f6;
+  --kb-text-2: #a1a1aa;
+  --kb-text-3: #71717a;
+  --kb-accent: #ef6f2e;
+  --kb-accent-hover: #f97a38;
+  --kb-accent-soft: rgba(239, 111, 46, 0.12);
+  --kb-accent-border: rgba(239, 111, 46, 0.42);
+  --kb-green: #34d399;
+  --kb-green-soft: rgba(52, 211, 153, 0.12);
+  --kb-amber: #fbbf24;
+  --kb-amber-soft: rgba(251, 191, 36, 0.12);
+  --kb-blue: #60a5fa;
+  --kb-blue-soft: rgba(96, 165, 250, 0.12);
+  --kb-grid-dot: rgba(255, 255, 255, 0.05);
+  background: var(--kb-bg);
+  color: var(--kb-text);
+}
+
+.kb-shell[data-theme='light'] {
+  --kb-bg: #f6f5f2;
+  --kb-surface: #ffffff;
+  --kb-surface-2: #f1efe9;
+  --kb-surface-hover: #eae7df;
+  --kb-border: #e2dfd7;
+  --kb-border-strong: #ccc8bd;
+  --kb-text: #141416;
+  --kb-text-2: #52525b;
+  --kb-text-3: #71717a;
+  --kb-accent: #d95a1b;
+  --kb-accent-hover: #c24c12;
+  --kb-accent-soft: rgba(217, 90, 27, 0.1);
+  --kb-accent-border: rgba(217, 90, 27, 0.38);
+  --kb-green: #059669;
+  --kb-green-soft: rgba(5, 150, 105, 0.1);
+  --kb-amber: #b45309;
+  --kb-amber-soft: rgba(180, 83, 9, 0.1);
+  --kb-blue: #2563eb;
+  --kb-blue-soft: rgba(37, 99, 235, 0.1);
+  --kb-grid-dot: rgba(0, 0, 0, 0.06);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.kb-mono {
+  font-family: 'SF Mono', 'Geist Mono', ui-monospace, Menlo, Monaco, 'Cascadia Code', monospace;
+}
+.kb-dot-bg {
+  background-image: radial-gradient(var(--kb-grid-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.kb-card {
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+}
+.kb-card-2 {
+  background: var(--kb-surface-2);
+  border: 1px solid var(--kb-border);
+}
+.kb-interactive {
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+.kb-interactive:hover {
+  border-color: var(--kb-border-strong);
+  background: var(--kb-surface-hover);
+}
+.kb-accent-card {
+  background: var(--kb-accent-soft);
+  border: 1px solid var(--kb-accent-border);
+}
+.kb-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.kb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kb-scroll::-webkit-scrollbar-thumb {
+  background: var(--kb-border-strong);
+  border-radius: 3px;
+}
+.kb-backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+}
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.kb-pulse {
+  animation: pulseDot 2.2s ease-in-out infinite;
+}
+
+/* Native macOS titlebar drag region. */
+.kb-drag {
+  -webkit-app-region: drag;
+}
+.kb-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.kb-mark {
+  background: var(--kb-accent-soft);
+  color: var(--kb-accent);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.kb-inline-code {
+  font-family: 'SF Mono', 'Geist Mono', ui-monospace, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--kb-surface-2);
+  border: 1px solid var(--kb-border);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+[contenteditable='true']:focus {
+  box-shadow: 0 0 0 1px var(--kb-accent-border);
+}

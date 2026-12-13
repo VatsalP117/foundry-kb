@@ -79,6 +79,28 @@ describe('read model', () => {
     expect(['fresh', 'cooling']).toContain(kv.status);
   });
 
+  it('bands status on the review schedule: due → decaying, past half-interval → cooling', async () => {
+    const all = listConcepts(ctx.db, { now: FIXED_NOW });
+    const lsm = all.find((c) => c.id === 'lsm-vs-btree')!;
+    // FSRS schedules at ~90% recall, so a due card still has high retrievability…
+    expect(lsm.retention!).toBeGreaterThan(80);
+    // …but it is due, hence decaying, with no interval left.
+    expect(lsm.status).toBe('decaying');
+    expect(lsm.freshness).toBe(0);
+    const wal = all.find((c) => c.id === 'wal-durability')!;
+    expect(wal.freshness!).toBeGreaterThan(50);
+    expect(wal.status).toBe('fresh');
+    expect(radarStats(ctx.db, FIXED_NOW).decaying).toBe(all.filter((c) => c.dueNow).length);
+
+    // Reviewing a due drill makes the concept fresh again.
+    for (const d of dueDrills(ctx.db, { now: FIXED_NOW }).filter((d) => d.concept_id === 'lsm-vs-btree')) {
+      await reviewDrill(ctx, d.id, 'good', { now: FIXED_NOW, commit: false });
+    }
+    const after = listConcepts(ctx.db, { now: FIXED_NOW }).find((c) => c.id === 'lsm-vs-btree')!;
+    expect(after.status).toBe('fresh');
+    expect(after.freshness).toBe(100);
+  });
+
   it('builds full concept detail with S# labels, drills, links and questions', () => {
     const d = getConceptDetail(ctx.vault, ctx.db, 'lsm-vs-btree', FIXED_NOW)!;
     expect(d.sources.map((s) => s.label)).toEqual(['S1', 'S2', 'S3']);

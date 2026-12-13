@@ -1,7 +1,40 @@
 {
   "name": "desktop",
+  "productName": "Foundry KB",
   "version": "0.1.0",
   "private": true,
-  "description": "Foundry KB macOS desktop app (Electron + React 19). Scaffolded in Phase 4.",
-  "scripts": {}
+  "description": "Foundry KB — local-first macOS knowledge base for active learning.",
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "e2e": "electron-vite build && node e2e/run.mjs"
+  },
+  "dependencies": {
+    "@foundry/core": "workspace:*",
+    "dompurify": "^3.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "better-sqlite3": "^13.2.0",
+    "electron": "^45.7.0",
+    "electron-vite": "^6.0.0",
+    "playwright": "1.63.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2"
+  }
 }

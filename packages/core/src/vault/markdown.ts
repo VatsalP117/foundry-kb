@@ -119,7 +119,11 @@ const yamlEngine = {
   stringify: (data: object): string => YAML.stringify(data)
 };
 
-function splitDocument(content: string, filePath?: string): SplitDocument {
+/**
+ * @param terminalHeading once this (canonical) heading is reached, everything up to EOF
+ *   belongs to it — used for "Clean Extracted Text", whose article Markdown has its own `##`s.
+ */
+function splitDocument(content: string, filePath?: string, terminalHeading?: string): SplitDocument {
   let parsed: matter.GrayMatterFile<string>;
   try {
     parsed = matter(content, { engines: { yaml: yamlEngine }, language: 'yaml' });
@@ -132,13 +136,15 @@ function splitDocument(content: string, filePath?: string): SplitDocument {
   const preambleLines: string[] = [];
   let current: { heading: string; lines: string[] } | null = null;
   let inFence = false;
+  let terminal = false;
 
   for (const line of lines) {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
-    const match = !inFence ? /^##\s+(.+?)\s*#*\s*$/.exec(line) : null;
+    const match = !inFence && !terminal ? /^##\s+(.+?)\s*#*\s*$/.exec(line) : null;
     if (match && match[1] !== undefined) {
       if (current) sections.push({ heading: current.heading, body: current.lines.join('\n').trim() });
       current = { heading: match[1], lines: [] };
+      if (terminalHeading && canonicalHeading(match[1]) === terminalHeading) terminal = true;
     } else if (current) {
       current.lines.push(line);
     } else {
@@ -293,11 +299,16 @@ function serializeFrontmatter(data: Record<string, unknown>): string {
   return `---\n${doc.toString({ lineWidth: 0, flowCollectionPadding: false })}---\n`;
 }
 
-function assemble(frontmatter: Record<string, unknown>, sections: RawSection[], extra: ExtraSection[]): string {
+function assemble(
+  frontmatter: Record<string, unknown>,
+  sections: RawSection[],
+  extra: ExtraSection[],
+  terminal?: RawSection
+): string {
   const parts: string[] = [serializeFrontmatter(frontmatter)];
   const preamble = extra.find((s) => s.heading === '');
   if (preamble?.body.trim()) parts.push(`${preamble.body.trim()}\n`);
-  for (const s of [...sections, ...extra.filter((e) => e.heading !== '')]) {
+  for (const s of [...sections, ...extra.filter((e) => e.heading !== ''), ...(terminal ? [terminal] : [])]) {
     parts.push(s.body.trim() ? `## ${s.heading}\n${s.body.trim()}\n` : `## ${s.heading}\n`);
   }
   return parts.join('\n');
@@ -372,7 +383,7 @@ export function serializeConcept(input: ConceptInput): string {
 // ---------------------------------------------------------------------------
 
 export function parseSource(content: string, filePath?: string): Source {
-  const split = splitDocument(content, filePath);
+  const split = splitDocument(content, filePath, SOURCE_HEADINGS.clean);
   const fm = validate(SourceFrontmatterSchema, split.data, filePath, 'source frontmatter');
   return validate(
     SourceSchema,
@@ -404,10 +415,11 @@ export function serializeSource(input: SourceInput): string {
     fm,
     [
       { heading: SOURCE_HEADINGS.why, body: s.why_saved },
-      { heading: SOURCE_HEADINGS.excerpts, body: serializeBlockquotes(s.excerpts) },
-      { heading: SOURCE_HEADINGS.clean, body: s.clean_text }
+      { heading: SOURCE_HEADINGS.excerpts, body: serializeBlockquotes(s.excerpts) }
     ],
-    s.extra_sections
+    s.extra_sections,
+    // Always last: it runs to EOF so article headings inside it survive round-trips.
+    { heading: SOURCE_HEADINGS.clean, body: s.clean_text }
   );
 }
 

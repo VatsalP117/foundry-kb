@@ -1,0 +1,173 @@
+import { slugify } from '../vault/schema.js';
+import { NEW_SOURCE_CITATION, type IngestPlanInput } from './prompts.js';
+import type { ChatMessage, ChatOptions, ConnectionTestResult, LlmProvider } from './types.js';
+
+/**
+ * Deterministic offline provider for tests, CI and the zero-config smoke test.
+ * Not a real model: it produces plausible structured output from simple heuristics.
+ */
+
+export type MockResponder = (messages: ChatMessage[], options: ChatOptions) => string | Promise<string>;
+
+export interface MockProviderOptions {
+  id?: string;
+  chatModel?: string;
+  embeddingModel?: string;
+  responder?: MockResponder;
+  /** Embedding dimension for the built-in hashing embedder (default 128). */
+  dims?: number;
+  models?: string[];
+}
+
+export class MockProvider implements LlmProvider {
+  readonly kind = 'mock' as const;
+  readonly id: string;
+  readonly chatModel: string;
+  readonly embeddingModel: string;
+  readonly supportsEmbeddings = true;
+  readonly calls: Array<{ messages: ChatMessage[]; options: ChatOptions }> = [];
+  embedCalls = 0;
+  private readonly responder: MockResponder;
+  private readonly dims: number;
+  private readonly models: string[];
+
+  constructor(options: MockProviderOptions = {}) {
+    this.id = options.id ?? 'mock';
+    this.chatModel = options.chatModel ?? 'mock-chat';
+    this.embeddingModel = options.embeddingModel ?? 'mock-embed';
+    this.responder = options.responder ?? heuristicIngestResponder;
+    this.dims = options.dims ?? 128;
+    this.models = options.models ?? [this.chatModel, this.embeddingModel];
+  }
+
+  listModels(): Promise<string[]> {
+    return Promise.resolve([...this.models]);
+  }
+
+  async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
+    this.calls.push({ messages: messages.map((m) => ({ ...m })), options });
+    return this.responder(messages, options);
+  }
+
+  async *streamChat(messages: ChatMessage[], options: ChatOptions = {}): AsyncIterable<string> {
+    const text = await this.chat(messages, options);
+    for (const piece of text.match(/\S+\s*/g) ?? []) yield piece;
+  }
+
+  embed(texts: string[]): Promise<Float32Array[]> {
+    this.embedCalls++;
+    return Promise.resolve(texts.map((t) => hashEmbedding(t, this.dims)));
+  }
+
+  testConnection(): Promise<ConnectionTestResult> {
+    return Promise.resolve({ ok: true, latencyMs: 0, models: [...this.models], reply: 'pong' });
+  }
+}
+
+const STOPWORDS = new Set(
+  'a an and are as at be but by for from has have how in is it its of on or that the this to was were what when where which why will with you your'.split(
+    ' '
+  )
+);
+
+export function tokenize(text: string): string[] {
+  return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((t) => t.length > 1 && !STOPWORDS.has(t));
+}
+
+/** Feature-hashing bag-of-words embedding (L2-normalized). Deterministic, dependency-free. */
+export function hashEmbedding(text: string, dims = 128): Float32Array {
+  const v = new Float32Array(dims);
+  for (const token of tokenize(text)) {
+    let h = 2166136261;
+    for (let i = 0; i < token.length; i++) h = Math.imul(h ^ token.charCodeAt(i), 16777619);
+    const idx = (h >>> 0) % dims;
+    v[idx] = (v[idx] ?? 0) + ((h >>> 31) & 1 ? -1 : 1);
+  }
+  let norm = 0;
+  for (const x of v) norm += x * x;
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < dims; i++) v[i] = (v[i] ?? 0) / norm;
+  return v;
+}
+
+function sentences(text: string): string[] {
+  return text
+    .replace(/[#>*_`]/g, ' ')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter((s) => s.length > 40 && s.length < 400);
+}
+
+/**
+ * Heuristic stand-in for the IngestPlan LLM call: merge into the top candidate
+ * when the source shares vocabulary with it, otherwise create a new concept.
+ */
+export function heuristicIngestResponder(messages: ChatMessage[]): string {
+  const user = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  // Repair turns re-send the original prompt as an earlier user message.
+  const prompt = messages.find((m) => m.role === 'user' && m.content.includes('## New source'))?.content ?? user;
+  const title = /^title: (.+)$/m.exec(prompt)?.[1]?.trim() ?? 'Untitled';
+  const body = /```text\n([\s\S]*?)\n```/.exec(prompt)?.[1] ?? '';
+  const domains = (/## Learner's domains\n(.+)/.exec(prompt)?.[1] ?? '').split(',').map((d) => d.trim()).filter(Boolean);
+  const candidates = [...prompt.matchAll(/^### ([a-z0-9-]+) — (.+)\ndomain: ([^;]+); kind: ([a-z-]+); layer: ([a-z]+)/gm)].map((m) => ({
+    id: m[1] as string,
+    title: m[2] as string,
+    domain: (m[3] as string).trim(),
+    kind: m[4] as string,
+    layer: m[5] as string
+  }));
+  const questionIds = [...prompt.matchAll(/^- (q-[a-z0-9-]+): (.+)$/gm)].map((m) => ({ id: m[1] as string, title: m[2] as string }));
+
+  const sourceTokens = new Set(tokenize(`${title} ${body}`));
+  const overlap = (text: string): number => tokenize(text).filter((t) => sourceTokens.has(t)).length;
+  const top = candidates[0];
+  const merge = top !== undefined && overlap(top.title) >= 2;
+  const facts = sentences(body);
+  const synthesis = (facts.length ? facts.slice(0, 2) : [`${title}.`]).map((s) => `${s} ${NEW_SOURCE_CITATION}`);
+  const drill = {
+    prompt: `In your own words: what problem does "${merge && top ? top.title : title}" solve, and what trade-off does it introduce?`,
+    rubric: [facts[0] ?? title, 'Names the core trade-off explicitly']
+  };
+
+  const plan: IngestPlanInput = {
+    source: {
+      title,
+      why_saved: facts[0] ? `Explains: ${facts[0].slice(0, 160)}` : '',
+      key_excerpts: facts.slice(0, 2)
+    },
+    concepts: [
+      merge && top
+        ? {
+            action: 'merge',
+            concept_id: top.id,
+            title: top.title,
+            domain: top.domain,
+            secondary_domains: [],
+            kind: top.kind as 'mental-model',
+            layer: top.layer as 'internals',
+            new_synthesis: synthesis,
+            nuances: facts[2] ? [`**New source adds:** ${facts[2]} ${NEW_SOURCE_CITATION}`] : [],
+            links: candidates.slice(1, 3).map((c) => c.id),
+            drills: [drill]
+          }
+        : {
+            action: 'create',
+            concept_id: slugify(title, 60),
+            title,
+            domain: domains[0] ?? 'GENERAL',
+            secondary_domains: [],
+            kind: 'mental-model',
+            layer: 'internals',
+            new_synthesis: synthesis,
+            nuances: [],
+            links: candidates.slice(0, 2).map((c) => c.id),
+            drills: [drill]
+          }
+    ],
+    matched_questions: questionIds
+      .filter((q) => overlap(q.title) >= 2)
+      .slice(0, 2)
+      .map((q) => ({ question_id: q.id, evidence_note: `Related to "${title}"` }))
+  };
+  return JSON.stringify(plan);
+}

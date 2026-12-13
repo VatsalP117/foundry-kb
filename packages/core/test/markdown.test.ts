@@ -152,6 +152,22 @@ Paragraph two with **markdown**.
     expect(parseSource(serializeSource(src))).toEqual(src);
   });
 
+  it('keeps article headings inside Clean Extracted Text (runs to EOF)', () => {
+    const src = {
+      id: '2026-12-13-article',
+      title: 'Article',
+      source_type: 'html' as const,
+      captured_at: '2026-12-13T00:00:00Z',
+      why_saved: 'why',
+      extra_sections: [{ heading: 'My Notes', body: 'note' }],
+      clean_text: 'Intro.\n\n## How it works\n\nDetails.\n\n## Why I Saved This\nnot a real section'
+    };
+    const parsed = parseSource(serializeSource(src));
+    expect(parsed.clean_text).toBe(src.clean_text);
+    expect(parsed.why_saved).toBe('why');
+    expect(parsed.extra_sections).toEqual(src.extra_sections);
+  });
+
   it('round-trips a question', () => {
     const q = parseQuestion(`---
 id: q-pgvector-vs-dedicated

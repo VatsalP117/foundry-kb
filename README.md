@@ -126,6 +126,9 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   - **05 Open Questions:** add questions, filter by status, mark answered / park, and **Re-synthesize Answer**: the LLM
     rewrites the working answer, confidence and open gaps from linked evidence plus the best hybrid-search matches,
     adding (never removing) evidence links. Everything is written to `questions/<id>.md` and committed.
+    It also runs automatically: when an ingest (in the app or via MCP `kb_ingest`) links new evidence to an active
+    question and an in-app LLM is configured, that question is re-synthesized in the background. Turn it off with
+    `"questions": { "autoResynthesize": false }` in `.foundry/config.json`.
 - **Radar status bands:** FSRS schedules a review when recall probability falls to ~90%, so the tiles band on the
   schedule: **decaying** = due now, **cooling** = past half its review interval, **fresh** otherwise. The bar shows
   how much of the interval is left; the number is the FSRS recall probability.

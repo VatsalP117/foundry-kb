@@ -200,3 +200,41 @@ export async function resynthesizeQuestion(
   );
   return { question: updated, filePath, commit, changed: true, previousConfidence: q.confidence, added };
 }
+
+export interface AutoResynthesisOutcome {
+  id: string;
+  ok: boolean;
+  confidence?: number;
+  previousConfidence?: number;
+  error?: string;
+}
+
+/**
+ * Auto-trigger for workflow 4: after an ingest links new evidence to open
+ * questions, re-synthesize each active one (sequentially; failures are reported,
+ * never thrown). No-op without a chat provider or when disabled in config.
+ */
+export async function resynthesizeLinkedQuestions(
+  ctx: QuestionCtx,
+  questionIds: readonly string[],
+  deps: { chat: LlmProvider | null; embedder?: LlmProvider | null; signal?: AbortSignal },
+  options: { now?: Date; commit?: boolean } = {}
+): Promise<AutoResynthesisOutcome[]> {
+  if (!deps.chat || !ctx.vault.config().questions.autoResynthesize) return [];
+  const out: AutoResynthesisOutcome[] = [];
+  for (const id of [...new Set(questionIds)].slice(0, 5)) {
+    if (!ctx.vault.exists('question', id) || ctx.vault.readQuestion(id).status !== 'active') continue;
+    try {
+      const r = await resynthesizeQuestion(
+        ctx,
+        id,
+        { chat: deps.chat, ...(deps.embedder !== undefined ? { embedder: deps.embedder } : {}), ...(deps.signal ? { signal: deps.signal } : {}) },
+        options
+      );
+      out.push({ id, ok: true, confidence: r.question.confidence, previousConfidence: r.previousConfidence });
+    } catch (err) {
+      out.push({ id, ok: false, error: (err as Error).message });
+    }
+  }
+  return out;
+}

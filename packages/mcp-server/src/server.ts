@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   dueDrills,
+  resynthesizeLinkedQuestions,
   getConceptDetail,
   getContextBrief,
   hybridSearch,
@@ -170,6 +171,9 @@ export function createFoundryMcpServer(options: FoundryMcpOptions): McpServer {
           },
           { vault: ctx.vault, db: ctx.db, indexer: ctx.indexer, chat: options.chat ?? null, embedder: options.embedder ?? null, now }
         );
+        const resynthesized = result.status === 'ingested'
+          ? await resynthesizeLinkedQuestions(ctx, result.questionsLinked, { chat: options.chat ?? null, embedder: options.embedder ?? null }, { now: now() })
+          : [];
         const parts = [
           result.created.length ? `created ${result.created.join(', ')}` : '',
           result.merged.length ? `merged into ${result.merged.join(', ')}` : '',
@@ -179,6 +183,7 @@ export function createFoundryMcpServer(options: FoundryMcpOptions): McpServer {
           result: json({
             status: result.status,
             source_id: result.sourceId,
+            questions_resynthesized: resynthesized.filter((o) => o.ok).map((o) => ({ id: o.id, confidence: o.confidence })),
             title: result.title,
             created: result.created,
             merged: result.merged,

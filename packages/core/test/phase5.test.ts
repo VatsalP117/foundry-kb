@@ -11,6 +11,7 @@ import {
   MockProvider,
   recallCard,
   recallQueue,
+  resynthesizeLinkedQuestions,
   resynthesizeQuestion,
   reviewDrill,
   setQuestionStatus,
@@ -177,6 +178,25 @@ describe('05 / Open Questions', () => {
     const res = await resynthesizeQuestion(ctx, q.id, { chat }, { now: FIXED_NOW });
     expect(res.question.evidence_concepts).toEqual(q.evidence.map((e) => e.id));
     expect(res.question.confidence).toBe(56);
+  });
+
+  it('auto re-synthesizes active questions that received new evidence', async () => {
+    const qs = listQuestions(ctx.db, { status: 'all' });
+    const [a, b] = [qs[0]!, qs[1]!];
+    await setQuestionStatus(ctx, b.id, 'parked', { now: FIXED_NOW });
+    const out = await resynthesizeLinkedQuestions(ctx, [a.id, b.id, a.id, 'q-missing'], { chat: new MockProvider() }, { now: FIXED_NOW });
+    expect(out.map((o) => o.id)).toEqual([a.id]);
+    expect(out[0]!.ok).toBe(true);
+    expect((await ctx.vault.git.log(1))[0]?.message).toMatch(new RegExp(`question: ${a.id} re-synthesized`));
+    // No provider or disabled in config → no-op.
+    expect(await resynthesizeLinkedQuestions(ctx, [a.id], { chat: null })).toEqual([]);
+    ctx.vault.saveConfig({ ...ctx.vault.config(), questions: { autoResynthesize: false } });
+    expect(await resynthesizeLinkedQuestions(ctx, [a.id], { chat: new MockProvider() })).toEqual([]);
+    // A failing model is reported, not thrown.
+    ctx.vault.saveConfig({ ...ctx.vault.config(), questions: { autoResynthesize: true } });
+    const broken = new MockProvider({ responder: () => 'not json' });
+    const failed = await resynthesizeLinkedQuestions(ctx, [a.id], { chat: broken });
+    expect(failed[0]).toMatchObject({ id: a.id, ok: false });
   });
 
   it('changes status', async () => {

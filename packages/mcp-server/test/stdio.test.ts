@@ -107,8 +107,10 @@ describe('foundry-kb MCP server over stdio', () => {
       }
     });
     expect(r.isError).toBeFalsy();
-    const out = jsonOf<{ status: string; merged: string[]; drills_added: string[]; questions_linked: string[] }>(r);
+    const out = jsonOf<{ status: string; merged: string[]; drills_added: string[]; questions_linked: string[]; questions_resynthesized: unknown[] }>(r);
     expect(out).toMatchObject({ status: 'ingested', merged: ['postgres-mvcc'], questions_linked: ['q-pgvector-vs-dedicated'] });
+    // No LLM configured for this server → linked questions are not auto re-synthesized.
+    expect(out.questions_resynthesized).toEqual([]);
     const concept = new Vault(vaultPath).readConcept('postgres-mvcc');
     expect(concept.synthesis.at(-1)).toBe('Lowering fillfactor reserves page space so more updates qualify as HOT. [S3]');
     expect(concept.delta).toContain('Fillfactor is a knob for HOT');

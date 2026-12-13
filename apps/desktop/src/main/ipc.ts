@@ -16,6 +16,7 @@ import {
   recallCard,
   recallQueue,
   RecallRatingSchema,
+  resynthesizeLinkedQuestions,
   resynthesizeQuestion,
   reviewDrill,
   setQuestionStatus,
@@ -216,6 +217,15 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
         }
       );
       if (!req.dryRun) broadcast(IPC.evVaultChanged, { reason: 'ingest', entityType: 'source', entityId: result.sourceId } satisfies VaultChangedEvent);
+      if (!req.dryRun && result.questionsLinked.length) {
+        // Workflow 4 auto-trigger: refresh the working answers that just got new evidence (in the background).
+        void resynthesizeLinkedQuestions(ctx, result.questionsLinked, { chat: providers.chat, embedder: providers.embedder })
+          .then((outcomes) => {
+            for (const o of outcomes) if (!o.ok) console.error(`[foundry] auto re-synthesis of ${o.id} failed: ${o.error}`);
+            if (outcomes.some((o) => o.ok)) broadcast(IPC.evVaultChanged, { reason: 'edit', entityType: 'question' } satisfies VaultChangedEvent);
+          })
+          .catch((err: Error) => console.error('[foundry] auto re-synthesis:', err.message));
+      }
       return {
         ok: true,
         status: result.status,

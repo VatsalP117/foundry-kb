@@ -87,6 +87,12 @@ export const VaultConfigSchema = z.object({
       authorEmail: z.string().default('foundry-kb@localhost')
     })
     .prefault({}),
+  questions: z
+    .object({
+      /** Re-synthesize an open question's working answer when an ingest links new evidence to it. */
+      autoResynthesize: z.boolean().default(true)
+    })
+    .prefault({}),
   ingest: z
     .object({
       maxDrillsPerConcept: z.number().int().min(0).max(5).default(3),

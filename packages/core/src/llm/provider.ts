@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import OpenAI, { APIError } from 'openai';
 import { ProviderProfileSchema, type ProviderPreset, type ProviderProfile } from '../config.js';
 import { ClaudeCliProvider } from './claudeCli.js';
@@ -19,6 +20,12 @@ export interface PresetDefaults {
   /** Placeholder sent when no key is configured (some local servers want any non-empty value). */
   placeholderKey: string;
   defaultHeaders?: Record<string, string>;
+  /**
+   * Header that must carry a per-client session id (e.g. OpenCode Go's
+   * `x-opencode-session`, used for routing / prompt-cache affinity). Filled with a
+   * fresh id per provider instance unless the profile's headers set it explicitly.
+   */
+  sessionHeader?: string;
 }
 
 export const PRESET_DEFAULTS: Record<ProviderPreset, PresetDefaults> = {
@@ -38,6 +45,15 @@ export const PRESET_DEFAULTS: Record<ProviderPreset, PresetDefaults> = {
     requiresKey: true,
     placeholderKey: '',
     defaultHeaders: { 'X-Title': 'Foundry KB' }
+  },
+  'opencode-go': {
+    label: 'OpenCode Go',
+    baseURL: 'https://opencode.ai/inference/go/openai/v1',
+    chatModel: 'deepseek-v4.1-flash',
+    embeddingModel: 'qwen3-embedding-8b',
+    requiresKey: true,
+    placeholderKey: '',
+    sessionHeader: 'x-opencode-session'
   },
   ollama: {
     label: 'Ollama (Local)',
@@ -128,7 +144,7 @@ export class OpenAICompatibleProvider implements LlmProvider {
     this.client = new OpenAI({
       apiKey,
       baseURL: this.baseURL,
-      defaultHeaders: { ...(preset.defaultHeaders ?? {}), ...profile.headers },
+      defaultHeaders: buildHeaders(preset, profile.headers),
       timeout: config.timeoutMs ?? 120_000,
       maxRetries: config.maxRetries ?? 2,
       dangerouslyAllowBrowser: true,
@@ -235,7 +251,8 @@ export class OpenAICompatibleProvider implements LlmProvider {
     if (!this.chatModel) return { ok: true, latencyMs: elapsed(), ...(models ? { models } : {}) };
     try {
       const reply = await this.chat([{ role: 'user', content: 'Reply with the single word: pong' }], {
-        maxTokens: 8,
+        // Headroom for reasoning models, which spend tokens before emitting content.
+        maxTokens: 64,
         temperature: 0,
         ...(signal ? { signal } : {})
       });
@@ -244,6 +261,16 @@ export class OpenAICompatibleProvider implements LlmProvider {
       return { ok: false, latencyMs: elapsed(), error: (err as Error).message, ...(models ? { models } : {}) };
     }
   }
+}
+
+/** Merge preset + profile headers, filling a preset's session header with a per-instance id when unset. */
+export function buildHeaders(preset: PresetDefaults, profileHeaders: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(preset.defaultHeaders ?? {}), ...profileHeaders };
+  const name = preset.sessionHeader;
+  if (name && !Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase())) {
+    headers[name] = `foundry-kb-${randomUUID()}`;
+  }
+  return headers;
 }
 
 function wrapError(err: unknown, action: string): LlmError {

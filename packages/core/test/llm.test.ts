@@ -89,7 +89,28 @@ describe('OpenAI-compatible provider (real openai SDK against a local mock serve
     expect(ollama.embeddingModel).toBe('nomic-embed-text');
     expect(createProvider({ profile: ollama }).kind).toBe('openai-compatible');
     expect(createProvider({ profile: profileFromPreset('claude-cli', { id: 'c' }) }).kind).toBe('claude-cli');
-    expect(Object.keys(PRESET_DEFAULTS)).toEqual(['openai', 'openrouter', 'ollama', 'lmstudio', 'custom', 'claude-cli']);
+    expect(Object.keys(PRESET_DEFAULTS)).toEqual(['openai', 'openrouter', 'opencode-go', 'ollama', 'lmstudio', 'custom', 'claude-cli']);
+  });
+
+  it('opencode-go preset sends a stable per-instance x-opencode-session header', async () => {
+    const make = (headers: Record<string, string> = {}): OpenAICompatibleProvider =>
+      new OpenAICompatibleProvider({
+        profile: profileFromPreset('opencode-go', { id: 'og', baseURL: server.baseURL, headers }),
+        apiKey: 'sk-go',
+        maxRetries: 0
+      });
+    const sessionOf = (): string => server.requests.filter((r) => r.path === '/v1/chat/completions').at(-1)!.headers['x-opencode-session'] as string;
+    const a = make();
+    await a.chat([{ role: 'user', content: 'one' }]);
+    const first = sessionOf();
+    expect(first).toMatch(/^foundry-kb-[0-9a-f-]{36}$/);
+    await a.chat([{ role: 'user', content: 'two' }]);
+    expect(sessionOf()).toBe(first);
+    await make().chat([{ role: 'user', content: 'three' }]);
+    expect(sessionOf()).not.toBe(first);
+    await make({ 'X-OpenCode-Session': 'pinned' }).chat([{ role: 'user', content: 'four' }]);
+    expect(sessionOf()).toBe('pinned');
+    expect(PRESET_DEFAULTS['opencode-go']).toMatchObject({ requiresKey: true, chatModel: 'deepseek-v4.1-flash' });
   });
 
   it('requires a chat model before chatting', async () => {

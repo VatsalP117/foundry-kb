@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 /* Geist (SIL OFL 1.1), bundled locally — the app never fetches fonts at runtime. */
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 
 /*
  * Metric-matched local fallback (same technique as next/font): Arial scaled so
@@ -16,9 +17,24 @@
   size-adjust: 104.76%;
 }
 
+/* Geist Mono's fallback: Courier New (stays monospaced), metric-matched the same way. */
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Courier New'), local('CourierNewPSMT'), local('Courier');
+  ascent-override: 100.52%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+  size-adjust: 99.98%;
+}
+
+:root {
+  --kb-font-sans: Geist, 'Geist Variable', 'Geist Fallback', sans-serif;
+  --kb-font-mono: 'Geist Mono', 'Geist Mono Variable', 'Geist Mono Fallback', ui-monospace, monospace;
+}
+
 /* Factory design tokens — copied from docs/ui-mockup.html. */
 .kb-shell {
-  font-family: Geist, 'Geist Variable', 'Geist Fallback', sans-serif;
+  font-family: var(--kb-font-sans);
   --kb-bg: #08080a;
   --kb-surface: #0f0f12;
   --kb-surface-2: #15151a;
@@ -78,7 +94,7 @@ body {
 }
 
 .kb-mono {
-  font-family: 'SF Mono', 'Geist Mono', ui-monospace, Menlo, Monaco, 'Cascadia Code', monospace;
+  font-family: var(--kb-font-mono);
 }
 .kb-dot-bg {
   background-image: radial-gradient(var(--kb-grid-dot) 1px, transparent 1px);
@@ -149,7 +165,7 @@ body {
   padding: 0 1px;
 }
 .kb-inline-code {
-  font-family: 'SF Mono', 'Geist Mono', ui-monospace, Menlo, monospace;
+  font-family: var(--kb-font-mono);
   font-size: 0.85em;
   background: var(--kb-surface-2);
   border: 1px solid var(--kb-border);

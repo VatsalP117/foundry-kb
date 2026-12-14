@@ -6,7 +6,7 @@
   <title>Foundry KB — macOS App Mockup</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap" rel="stylesheet" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     /* Scoped Factory-inspired theme tokens (never overrides host :root) */
@@ -60,7 +60,7 @@
     }
 
     .kb-mono {
-      font-family: "SF Mono", ui-monospace, Menlo, Monaco, "Cascadia Code", monospace;
+      font-family: "Geist Mono", ui-monospace, monospace;
     }
 
     .kb-dot-bg {
@@ -1151,9 +1151,9 @@
 
               <svg viewBox="0 0 800 510" class="w-full min-w-[640px] h-auto select-none">
                 <!-- Layer Column Headers -->
-                <text x="115" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">01 FOUNDATIONS</text>
-                <text x="380" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">02 INTERNALS</text>
-                <text x="655" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">03 APPLIED PATTERNS</text>
+                <text x="115" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="Geist Mono, monospace" font-size="12">01 FOUNDATIONS</text>
+                <text x="380" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="Geist Mono, monospace" font-size="12">02 INTERNALS</text>
+                <text x="655" y="28" text-anchor="middle" fill="var(--kb-text-3)" font-family="Geist Mono, monospace" font-size="12">03 APPLIED PATTERNS</text>
                 <line x1="248" y1="42" x2="248" y2="490" stroke="var(--kb-border)" stroke-dasharray="3 4" />
                 <line x1="518" y1="42" x2="518" y2="490" stroke="var(--kb-border)" stroke-dasharray="3 4" />
 
@@ -1195,7 +1195,7 @@
                         stroke-width="${active ? 2 : 1}"
                       />
                       <circle cx="${p.x - 78}" cy="${p.y - 9}" r="4.5" fill="${m.color}" />
-                      <text x="${p.x - 66}" y="${p.y - 5}" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">${c.domain}</text>
+                      <text x="${p.x - 66}" y="${p.y - 5}" fill="var(--kb-text-3)" font-family="Geist Mono, monospace" font-size="12">${c.domain}</text>
                       <text x="${p.x - 82}" y="${p.y + 15}" fill="var(--kb-text)" font-family="Geist, sans-serif" font-size="12" font-weight="600">${escapeHtml(shortTitle)}</text>
                     </g>
                   `;

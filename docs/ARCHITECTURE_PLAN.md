@@ -419,8 +419,8 @@ Exact visual language derived from Factory's industrial-precision dark aesthetic
 | `--kb-blue` | `#60a5fa` | `#2563eb` | Reference / search-only notes |
 
 ### 7.2 Typography & Chrome Rules
-- **UI & Prose:** `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif`
-- **Telemetry / Section Codes / Badges / Paths:** `"Geist Mono", "SF Mono", ui-monospace, Menlo, monospace`
+- **UI & Prose:** `Geist, "Geist Fallback", sans-serif` (bundled via `@fontsource-variable/geist`; `--kb-font-sans`)
+- **Telemetry / Section Codes / Badges / Paths:** `"Geist Mono", "Geist Mono Fallback", ui-monospace, monospace` (bundled via `@fontsource-variable/geist-mono`; `--kb-font-mono`)
 - **Section Headers:** Numbered industrial convention (`01 // MASTERY RADAR`, `02 // LIVING WIKI`, `03 // FOCUSED DOMAIN DAG`, `04 // DAILY RECALL`, `05 // OPEN QUESTIONS`, `06 // SETTINGS`).
 - **macOS Window:** `titleBarStyle: 'hiddenInset'`, left padding reserved for native traffic lights (`pl-20` on titlebar drag region `-webkit-app-region: drag`, interactive controls marked `-webkit-app-region: no-drag`).
 

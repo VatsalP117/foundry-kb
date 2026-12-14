@@ -17,7 +17,7 @@ Read both files thoroughly before writing code.
 - **Two-Layer Knowledge Model:** Immutable `sources/` + `raw/` snapshots feed into Living `concepts/` pages (merge new insights, preserve `Δ My Take`, surface cross-source nuances).
 - **OpenAI-Compatible In-App LLM Engine:** Never hardcode a single vendor. Support any OpenAI-compatible `baseURL`, `/v1/models` discovery, macOS Keychain secret storage (`safeStorage`), separate chat vs. embedding provider profiles, and optional local `claude` CLI bridge.
 - **Security:** Render archived raw `.html` articles strictly inside a sandboxed `<iframe sandbox="" srcDoc={sanitizedHtml}>` with DOMPurify stripping scripts/handlers. Never store API keys in plaintext inside the Git vault.
-- **Factory Design System:** Match `docs/ui-mockup.html` strictly — obsidian `#08080a` dark / warm `#f6f5f2` light, 1px hairline borders, subtle dot-grid canvas, Factory orange `#ef6f2e` accent, SF Mono / Geist Mono technical headers (`01 // MASTERY RADAR`), native macOS `hiddenInset` titlebar.
+- **Factory Design System:** Match `docs/ui-mockup.html` strictly — obsidian `#08080a` dark / warm `#f6f5f2` light, 1px hairline borders, subtle dot-grid canvas, Factory orange `#ef6f2e` accent, Geist UI text + Geist Mono technical headers (`01 // MASTERY RADAR`), both bundled locally, native macOS `hiddenInset` titlebar.
 
 ## Phased Execution Workflow
 Follow Phases 1 → 6 in `docs/ARCHITECTURE_PLAN.md` sequentially:

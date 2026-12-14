@@ -181,8 +181,9 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   verified), and **Restart to update** swaps the app in place (Settings › Updates, or the titlebar pill). Your vault
   is never touched.
 - **Cutting a release:** `pnpm release patch` (or `minor` / `major` / `x.y.z`) bumps `apps/desktop/package.json`,
-  commits, tags `vX.Y.Z` and pushes. `.github/workflows/release.yml` builds arm64 + x64 on macOS runners, runs the
-  tests, verifies the signature and publishes the Release with the `.dmg` + `.zip` the updater uses.
+  commits and pushes to main. When that version has no `vX.Y.Z` tag yet, `.github/workflows/release.yml` builds
+  arm64 + x64 on macOS runners, runs the tests, verifies the signature, creates the tag and publishes the Release
+  with the `.dmg` + `.zip` the updater uses.
 - **Packaging (on a Mac):**
 
   ```bash

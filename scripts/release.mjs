@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Cut a release: bump the app version, commit, tag and push.
-// The tag triggers .github/workflows/release.yml, which builds the macOS app and
-// publishes the GitHub Release that the in-app updater installs from.
+// Cut a release: bump the app version, commit and push to main.
+// .github/workflows/release.yml sees the new version, builds the macOS app, creates
+// the v<version> tag and publishes the GitHub Release the in-app updater installs from.
 //
 //   pnpm release 0.3.0        # explicit version
 //   pnpm release patch|minor|major
@@ -32,12 +32,11 @@ const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
 if (branch !== 'main') die(`releases are cut from main (you are on ${branch})`);
 if (git('status', '--porcelain')) die('working tree is not clean');
 const tag = `v${next}`;
-if (git('tag', '--list', tag)) die(`${tag} already exists`);
+execFileSync('git', ['fetch', '--tags', '--quiet', 'origin'], { cwd: root });
+if (git('tag', '--list', tag)) die(`${tag} is already released — pick a higher version`);
+if (next === current) die(`version is already ${current}; pass a higher one`);
 
-if (next !== current) {
-  writeFileSync(pkgPath, pkgText.replace(`"version": "${current}"`, `"version": "${next}"`));
-  git('commit', '-am', `chore(release): ${tag}`);
-}
-git('tag', '-a', tag, '-m', `Foundry KB ${next}`);
-execFileSync('git', ['push', 'origin', 'main', tag], { cwd: root, stdio: 'inherit' });
+writeFileSync(pkgPath, pkgText.replace(`"version": "${current}"`, `"version": "${next}"`));
+git('commit', '-am', `chore(release): ${tag}`);
+execFileSync('git', ['push', 'origin', 'main'], { cwd: root, stdio: 'inherit' });
 console.log(`\n${tag} pushed. GitHub Actions is building it: https://github.com/VatsalP117/foundry-kb/actions`);

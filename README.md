@@ -120,6 +120,8 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
 
 - **Vault location:** `FOUNDRY_VAULT_PATH` → `vaultPath` in the app's `settings.json` (userData) → `~/FoundryVault`.
   A brand-new vault is seeded with the sample knowledge base; an existing one is never touched.
+  **Clear sample topics** (Library, Today or Settings) removes the samples later. Sample topics you've added your
+  own saves or notes to are kept, and the removal is a single Git commit.
 - **In-app LLM:** configure it in **Settings › AI model** (see Phase 6 below). `FOUNDRY_LLM_*` environment variables still
   work as a developer override and take precedence (Settings shows an "ENV OVERRIDE" banner). Without any provider,
   ingest captures sources only, search is BM25-only, and recall is self-graded.

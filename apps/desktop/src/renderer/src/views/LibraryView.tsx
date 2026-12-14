@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ClearSamples } from '../components/ClearSamples';
 import { domainMatches, memoryLabel, relativeTime, SOURCE_TYPE_LABEL, statusMeta } from '../lib/format';
 import { useApp } from '../store/app';
 
@@ -118,6 +119,8 @@ export function LibraryView() {
           })}
         </div>
       </div>
+
+      <ClearSamples />
 
       {tab === 'topics' ? (
         topics.length === 0 ? (

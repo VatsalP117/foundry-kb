@@ -26,6 +26,8 @@ import {
   listConcepts,
   listQuestions,
   listSources,
+  clearSamples,
+  sampleStatus,
   reviewPulse,
   radarStats,
   updateConcept,
@@ -36,6 +38,7 @@ import { z } from 'zod';
 import {
   IPC,
   type AppInfo,
+  type ClearSamplesUiResult,
   type IngestUiRequest,
   type IngestUiResult,
   type AskRunResult,
@@ -108,6 +111,7 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
       vaultPath: ctx.vault.root,
       vaultDisplay: ctx.vault.root.startsWith(home) ? `~${ctx.vault.root.slice(home.length)}` : ctx.vault.root,
       git: await ctx.vault.git.status(),
+      samples: sampleStatus(ctx.vault),
       llm: {
         chat: providers.chat ? providers.chat.chatModel || providers.chat.kind : null,
         embedding: providers.embedder?.embeddingModel || null,
@@ -180,6 +184,20 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
   handle(IPC.radar, () => radarStats(ctx.db));
   handle(IPC.sourcesList, (limit: unknown) => listSources(ctx.db, { limit: z.number().int().min(1).max(1000).optional().parse(limit) ?? 200 }));
   handle(IPC.reviewPulse, () => reviewPulse(ctx.db));
+  let clearing = false;
+  handle(IPC.samplesClear, async (): Promise<ClearSamplesUiResult> => {
+    if (clearing) return { ok: false, error: 'already clearing' };
+    clearing = true;
+    try {
+      const res = await clearSamples(ctx);
+      broadcast(IPC.evVaultChanged, { reason: 'edit' } satisfies VaultChangedEvent);
+      return { ok: true, removed: res.removedConcepts.length, kept: res.keptConcepts.length, commit: res.commit };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    } finally {
+      clearing = false;
+    }
+  });
   handle(IPC.questionsList, () => listQuestions(ctx.db, { status: 'all' }));
   handle(IPC.activityList, (limit: unknown) => listActivity(ctx.db, { limit: z.number().int().min(1).max(200).optional().parse(limit) ?? 20 }));
 

@@ -22,6 +22,7 @@ const api: FoundryApi = {
     list: (limit) => ipcRenderer.invoke(IPC.sourcesList, limit)
   },
   reviewPulse: () => ipcRenderer.invoke(IPC.reviewPulse),
+  clearSamples: () => ipcRenderer.invoke(IPC.samplesClear),
   prefs: {
     get: () => ipcRenderer.invoke(IPC.prefsGet),
     set: (patch) => ipcRenderer.invoke(IPC.prefsSet, patch)

@@ -12,6 +12,7 @@ export * from './db/activity.js';
 export * from './retention/fsrsState.js';
 export * from './seed/seedData.js';
 export * from './seed/seedVault.js';
+export * from './seed/clearSamples.js';
 export * from './vault/html.js';
 export * from './llm/types.js';
 export * from './llm/provider.js';

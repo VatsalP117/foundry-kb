@@ -29,6 +29,7 @@ import type {
   QuestionSummary,
   RadarStats,
   ReviewPulse,
+  SampleStatus,
   SavedSource,
   SearchHit,
   SearchResponse,
@@ -62,6 +63,7 @@ export type {
   QuestionSummary,
   RadarStats,
   ReviewPulse,
+  SampleStatus,
   SavedSource,
   SearchHit,
   SearchResponse,
@@ -78,6 +80,7 @@ export const IPC = {
   reviewPulse: 'review:pulse',
   prefsGet: 'prefs:get',
   prefsSet: 'prefs:set',
+  samplesClear: 'samples:clear',
   search: 'search:query',
   radar: 'radar:stats',
   questionsList: 'questions:list',
@@ -139,6 +142,8 @@ export interface AppInfo {
   /** True when an MCP call was logged in the last 15 minutes. */
   mcpLive: boolean;
   indexErrors: Array<{ file_path: string; message: string }>;
+  /** Sample topics a fresh vault starts with that are still present. */
+  samples: SampleStatus;
 }
 
 export interface UpdateDeltaResult {
@@ -212,6 +217,15 @@ export interface AppPrefs {
   captureShortcut: string;
   /** Whether the shortcut was registered with the OS (false = taken by another app). */
   captureShortcutActive?: boolean;
+}
+
+export interface ClearSamplesUiResult {
+  ok: boolean;
+  error?: string;
+  removed?: number;
+  /** Sample topics kept because they hold the person's own saves or notes. */
+  kept?: number;
+  commit?: string | null;
 }
 
 export interface CaptureMessage {
@@ -358,6 +372,7 @@ export interface FoundryApi {
     list(limit?: number): Promise<SavedSource[]>;
   };
   reviewPulse(): Promise<ReviewPulse>;
+  clearSamples(): Promise<ClearSamplesUiResult>;
   prefs: {
     get(): Promise<AppPrefs>;
     set(patch: Partial<Omit<AppPrefs, 'captureShortcutActive'>>): Promise<AppPrefs>;

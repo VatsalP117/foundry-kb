@@ -49,3 +49,16 @@ One primary action is always visible: **+ Save something** (⌘N), at the top of
 - **Plain language everywhere:** "Fading · review now" instead of DECAYING / FSRS stability. "My notes" instead of
   Δ My Take. "Review questions" instead of drills. The technical detail is still there for anyone who looks
   (Progress, details toggles).
+
+## Sample topics
+
+A new vault starts with 10 sample topics, so the first review can happen in the first minute. When you're ready,
+**Clear sample topics** removes them. The button is in Library, on Today (in the checklist) and in
+Settings › Your library files. It asks once, inline, before doing anything. What it does:
+
+- It removes untouched sample topics, their sources and raw snapshots, their review cards, and sample questions
+  whose evidence is gone.
+- It **keeps** any sample topic you've added one of your own saves to or written your own notes on, along with the
+  sources it cites.
+- It prunes links from your topics to the removed ones, rebuilds the index, and makes **one Git commit**
+  (`chore(vault): remove sample topics`), so `git revert` brings everything back.

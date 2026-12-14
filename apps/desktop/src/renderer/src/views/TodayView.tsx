@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { AppPrefs } from '../../../shared/api';
+import { ClearSamples } from '../components/ClearSamples';
 import { SaveSummary } from '../components/SaveSummary';
 import { api } from '../lib/api';
 import { greeting, minutesFor, relativeTime, shortcutLabel, SOURCE_TYPE_LABEL, whenLabel } from '../lib/format';
@@ -459,11 +460,7 @@ function GettingStarted({ shortcut }: { shortcut: string | null }) {
           </li>
         ))}
       </ul>
-      {!hasMilestone('saved') && concepts.length > 0 && (
-        <p className="text-xs pt-1 border-t" style={{ color: 'var(--kb-text-3)', borderColor: 'var(--kb-border)' }}>
-          New vaults start with a few sample topics so you can try a review right away. Your own saves join them.
-        </p>
-      )}
+      <ClearSamples variant="inline" />
     </section>
   );
 }

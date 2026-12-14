@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AppPrefs, ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
+import { ClearSamples } from '../components/ClearSamples';
 import { api } from '../lib/api';
 import { shortcutLabel } from '../lib/format';
 import { useApp } from '../store/app';
@@ -530,6 +531,7 @@ export function SettingsView() {
           Rebuild index drops everything derived from Markdown and re-reads the vault; review history comes back from
           .foundry/fsrs-state.json, and unchanged text is not re-embedded.
         </p>
+        <ClearSamples variant="inline" />
       </Section>
     </div>
   );

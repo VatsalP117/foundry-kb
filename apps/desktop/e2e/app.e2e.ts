@@ -458,6 +458,29 @@ try {
     check.close();
   });
 
+  await step('Clear sample topics: inline confirm, keeps topics with your own saves, one Git commit', async () => {
+    await page.click('[data-nav="library"]');
+    await page.click('[data-library-tab="topics"]');
+    await page.waitForSelector('[data-testid="samples-banner"] [data-testid="clear-samples"]');
+    const before = await page.locator('[data-library-topic]').count();
+    await page.screenshot({ path: path.join(shotsDir, 'library-samples-banner.png') });
+    await page.click('[data-testid="samples-banner"] [data-testid="clear-samples"]');
+    assert.match(await page.locator('[data-testid="samples-banner"]').innerText(), /Your own saves stay/);
+    await page.click('[data-testid="clear-samples-confirm"]');
+    const result = page.locator('[data-testid="clear-samples-result"]');
+    await result.waitFor({ timeout: 20_000 });
+    assert.match(await result.innerText(), /Removed \d+ sample topics?\. Kept \d+/);
+    // The sample the e2e saved an article into (and wrote notes on) survives.
+    await page.waitForFunction((n) => document.querySelectorAll('[data-library-topic]').length < n, before, { timeout: 10_000 });
+    assert.equal(await page.locator('[data-library-topic="lsm-vs-btree"]').count(), 1);
+    assert.equal(await page.locator('[data-library-topic="kv-cache-paged"]').count(), 0);
+    assert.ok(!existsSync(path.join(vaultPath, 'concepts/kv-cache-paged.md')));
+    const log = execFileSync('git', ['-C', vaultPath, 'log', '-1', '--pretty=%s'], { encoding: 'utf8' });
+    assert.match(log, /remove sample topics/);
+    await page.click('[data-testid="samples-banner"] >> text=OK');
+    await page.waitForSelector('[data-testid="samples-banner"]', { state: 'detached' });
+  });
+
   await step('no renderer errors or CSP violations', async () => {
     assert.deepEqual(consoleErrors, []);
   });

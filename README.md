@@ -173,15 +173,25 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   - MCP connections: copy-ready `claude mcp add …` command and `mcpServers` JSON for Claude Desktop / Antigravity.
     In a packaged app they launch the bundled server with the app binary as Node (`ELECTRON_RUN_AS_NODE=1`), so no
     separate Node.js install is needed.
+- **Install / update:** download `Foundry-KB-<version>-mac-arm64.dmg` (Apple Silicon) or `…-x64.dmg` (Intel) from
+  [Releases](https://github.com/VatsalP117/foundry-kb/releases/latest) and drag the app to Applications. It is
+  ad-hoc signed (no Apple Developer ID), so the first launch needs **System Settings → Privacy & Security → Open
+  Anyway** (or `xattr -dr com.apple.quarantine "/Applications/Foundry KB.app"`). After that, the app updates itself:
+  it checks GitHub Releases a few times a day, downloads the new `.zip` in the background (size + sha256
+  verified), and **Restart to update** swaps the app in place (Settings › Updates, or the titlebar pill). Your vault
+  is never touched.
+- **Cutting a release:** `pnpm release patch` (or `minor` / `major` / `x.y.z`) bumps `apps/desktop/package.json`,
+  commits, tags `vX.Y.Z` and pushes. `.github/workflows/release.yml` builds arm64 + x64 on macOS runners, runs the
+  tests, verifies the signature and publishes the Release with the `.dmg` + `.zip` the updater uses.
 - **Packaging (on a Mac):**
 
   ```bash
   pnpm install && pnpm build
-  pnpm --filter desktop build:mac      # → apps/desktop/release/Foundry KB-0.1.0-<arch>.dmg + mac*/Foundry KB.app
+  pnpm --filter desktop build:mac      # → apps/desktop/release/Foundry-KB-<version>-mac-<arch>.dmg/.zip + mac*/Foundry KB.app
   ```
 
-  The build is unsigned (`identity: null`); macOS will ask you to right-click → Open the first time. To sign, set a
-  Developer ID identity / `CSC_LINK` and remove `identity: null` from `electron-builder.yml`. The workspace packages
+  The build is ad-hoc signed (`identity: '-'`); macOS will ask you to allow it (Open Anyway) the first time. To sign
+  properly, set a Developer ID identity / `CSC_LINK` and remove `identity: '-'` from `electron-builder.yml`. The workspace packages
   are bundled into the main process; only `better-sqlite3` ships in `node_modules`, and its prebuilt N-API binaries
   cover darwin-arm64 and darwin-x64.
 - **App icon:** `apps/desktop/resources/icon.svg` is the source; `pnpm --filter desktop icon` re-renders the 1024×1024

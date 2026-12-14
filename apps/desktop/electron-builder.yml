@@ -15,13 +15,20 @@ asarUnpack:
   - '**/*.node'
   - resources/**
 npmRebuild: false
+# Never auto-publish from electron-builder; .github/workflows/release.yml uploads the files.
+publish: null
 mac:
+  # zip = what the in-app updater downloads; dmg = first install; dir = local `release/mac*/Foundry KB.app`.
   target:
     - target: dmg
+    - target: zip
     - target: dir
+  artifactName: Foundry-KB-${version}-mac-${arch}.${ext}
   category: public.app-category.education
-  # Unsigned local build unless CSC_LINK / a Developer ID identity is configured.
-  identity: null
+  # Ad-hoc signature ("-"): no Apple Developer ID needed, but the bundle is properly sealed, so a
+  # downloaded copy is "from an unidentified developer" (Open Anyway) instead of "damaged".
+  # For real signing set CSC_LINK / CSC_NAME and remove this line.
+  identity: '-'
   hardenedRuntime: false
   darkModeSupport: true
 dmg:

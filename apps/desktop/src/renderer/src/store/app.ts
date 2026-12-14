@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ActivityRow, AppInfo, ConceptSummary, QuestionSummary, RadarStats, ReviewPulse, SavedSource } from '../../../shared/api';
+import type { ActivityRow, AppInfo, ConceptSummary, QuestionSummary, RadarStats, ReviewPulse, SavedSource, UpdateState } from '../../../shared/api';
 import { api } from '../lib/api';
 
 /**
@@ -30,6 +30,7 @@ interface AppState {
   questions: QuestionSummary[];
   sources: SavedSource[];
   pulse: ReviewPulse | null;
+  update: UpdateState | null;
   loadError: string | null;
   libraryTab: LibraryTab;
   /** Clipboard text handed to the Save modal by the global capture shortcut. */
@@ -96,6 +97,7 @@ export const useApp = create<AppState>((set, get) => ({
   questions: [],
   sources: [],
   pulse: null,
+  update: null,
   loadError: null,
   libraryTab: 'topics',
   ingestPrefillText: null,

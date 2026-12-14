@@ -5,6 +5,7 @@ import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 import { listActivity, openFoundry, resolveVaultPath, Vault, type FoundryContext } from '@foundry/core';
 import { IPC, type VaultChangedEvent } from '../shared/api.js';
 import { registerHabits } from './habits.js';
+import { registerUpdater } from './updater.js';
 import { registerIpc } from './ipc.js';
 // electron-vite copies the asset into out/ and resolves its path at runtime.
 import appIcon from '../../resources/icon.png?asset';
@@ -16,6 +17,7 @@ let ctx: FoundryContext | null = null;
 let mainWindow: BrowserWindow | null = null;
 let activityTimer: NodeJS.Timeout | null = null;
 let habits: ReturnType<typeof registerHabits> | null = null;
+let updater: ReturnType<typeof registerUpdater> | null = null;
 
 function broadcast(channel: string, payload: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel, payload);
@@ -133,6 +135,7 @@ void app.whenReady().then(async () => {
     }
   });
   mainWindow = createWindow();
+  updater = registerUpdater({ broadcast });
   habits = registerHabits({ ctx, getWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null), icon: appIcon });
 
   app.on('activate', () => {
@@ -151,5 +154,6 @@ app.on('before-quit', (event) => {
   shuttingDown = true;
   if (activityTimer) clearInterval(activityTimer);
   habits?.dispose();
+  updater?.dispose();
   void ctx.close().finally(() => app.quit());
 });

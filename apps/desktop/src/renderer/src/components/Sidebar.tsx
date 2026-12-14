@@ -30,6 +30,7 @@ export function Sidebar() {
   const radar = useApp((s) => s.radar);
   const info = useApp((s) => s.info);
   const questions = useApp((s) => s.questions);
+  const update = useApp((s) => s.update);
   const isMac = window.foundry.platform === 'darwin';
   const mod = isMac ? '⌘' : 'Ctrl ';
 
@@ -134,6 +135,12 @@ export function Sidebar() {
           <div className="truncate" title={info?.vaultPath}>
             {info ? info.vaultDisplay : 'opening vault…'}
           </div>
+          {info && (
+            <button type="button" data-testid="app-version" onClick={() => setView('settings')} className="hover:underline" title="Updates">
+              v{info.version}
+              {update?.status === 'ready' || update?.status === 'available' ? <span style={{ color: 'var(--kb-accent)' }}> · update {update.latestVersion}</span> : null}
+            </button>
+          )}
         </div>
       </div>
     </aside>

@@ -10,6 +10,8 @@ export function Titlebar() {
   const setSearchOpen = useApp((s) => s.setSearchOpen);
   const isMac = window.foundry.platform === 'darwin';
 
+  const update = useApp((s) => s.update);
+  const setView = useApp((s) => s.setView);
   const liveAgents = (info?.agents ?? []).slice(0, 2).map((a) => agentLabel(a.agent).toUpperCase());
 
   return (
@@ -47,6 +49,18 @@ export function Titlebar() {
       </button>
 
       <div className="kb-no-drag flex items-center gap-2 shrink-0">
+        {update?.status === 'ready' && (
+          <button
+            type="button"
+            data-testid="update-pill"
+            title={update.canInstall ? `Install Foundry KB ${update.latestVersion} and relaunch` : (update.blocker ?? '')}
+            onClick={() => (update.canInstall ? void window.foundry.update.install() : setView('settings'))}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md kb-mono text-xs font-semibold"
+            style={{ background: 'var(--kb-accent)', color: '#09090b' }}
+          >
+            ↑ UPDATE READY · RESTART
+          </button>
+        )}
         {info?.mcpLive ? (
           <div
             data-testid="mcp-badge"

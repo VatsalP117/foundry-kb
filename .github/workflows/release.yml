@@ -1,0 +1,113 @@
+# Builds the macOS app for Apple Silicon and Intel and publishes a GitHub Release.
+# The in-app updater (apps/desktop/src/main/updater.ts) reads the latest release
+# and downloads Foundry-KB-<version>-mac-<arch>.zip from it.
+#
+# Cut a release:  pnpm release 0.3.0   (bumps apps/desktop/package.json, commits, tags v0.3.0, pushes)
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v0.2.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Tag matches app version
+        run: |
+          VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match apps/desktop/package.json version $VERSION"; exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Unit tests
+        if: matrix.arch == 'arm64'
+        run: |
+          git config --global user.name "Foundry CI"
+          git config --global user.email "ci@foundry.invalid"
+          pnpm test
+
+      - name: Package
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          pnpm exec electron-vite build
+          pnpm exec electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
+
+      - name: Smoke-check the zip
+        working-directory: apps/desktop/release
+        run: |
+          ls -la
+          ZIP=$(ls Foundry-KB-*-mac-${{ matrix.arch }}.zip)
+          unzip -l "$ZIP" | grep -q "Foundry KB.app/Contents/MacOS/" || { echo "::error::zip has no app bundle"; exit 1; }
+          rm -rf /tmp/check && mkdir /tmp/check && ditto -x -k "$ZIP" /tmp/check
+          codesign --verify --deep --strict --verbose=2 "/tmp/check/Foundry KB.app"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: |
+            apps/desktop/release/Foundry-KB-*.zip
+            apps/desktop/release/Foundry-KB-*.dmg
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          VERSION="${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Foundry KB $VERSION" --generate-notes --verify-tag
+          fi

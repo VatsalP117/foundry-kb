@@ -5,7 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +34,41 @@ const mock = await startMockOpenAi({
   dims: 16
 });
 
+// Fake GitHub Releases feed for the in-app updater.
+const fakeApp = path.join(tmp, 'pkg', 'Foundry KB.app', 'Contents', 'MacOS');
+mkdirSync(fakeApp, { recursive: true });
+writeFileSync(path.join(fakeApp, 'Foundry KB'), '#!/bin/sh\n');
+const zipName = `Foundry-KB-99.0.0-mac-${process.arch}.zip`;
+execFileSync('zip', ['-qry', path.join(tmp, zipName), 'Foundry KB.app'], { cwd: path.join(tmp, 'pkg') });
+const zipBytes = readFileSync(path.join(tmp, zipName));
+const feed = { tag: 'v99.0.0', digest: `sha256:${createHash('sha256').update(zipBytes).digest('hex')}` };
+const feedServer = createServer((req, res) => {
+  const base = `http://127.0.0.1:${(feedServer.address() as { port: number }).port}`;
+  if (req.url === '/repos/test/foundry-kb/releases/latest') {
+    res.setHeader('content-type', 'application/json');
+    res.end(
+      JSON.stringify({
+        tag_name: feed.tag,
+        name: `Foundry KB ${feed.tag}`,
+        body: '## What’s new\n- Zebra stripes everywhere',
+        html_url: 'https://github.com/test/foundry-kb/releases/tag/v99.0.0',
+        published_at: '2026-12-14T00:00:00Z',
+        draft: false,
+        prerelease: false,
+        assets: [{ name: zipName, size: zipBytes.length, digest: feed.digest, browser_download_url: `${base}/download/${zipName}` }]
+      })
+    );
+  } else if (req.url === `/download/${zipName}`) {
+    res.setHeader('content-length', String(zipBytes.length));
+    res.end(zipBytes);
+  } else {
+    res.statusCode = 404;
+    res.end();
+  }
+});
+await new Promise<void>((r) => feedServer.listen(0, '127.0.0.1', () => r()));
+const feedUrl = `http://127.0.0.1:${(feedServer.address() as { port: number }).port}`;
+
 const consoleErrors: string[] = [];
 let app: ElectronApplication | null = null;
 let passed = 0;
@@ -55,6 +92,9 @@ try {
       ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FOUNDRY_LLM_') && !k.startsWith('FOUNDRY_EMBED_'))),
       FOUNDRY_VAULT_PATH: vaultPath,
       FOUNDRY_USER_DATA_DIR: userData,
+      FOUNDRY_UPDATE_TEST: '1',
+      FOUNDRY_UPDATE_API: feedUrl,
+      FOUNDRY_UPDATE_REPO: 'test/foundry-kb',
       NO_PROXY: '127.0.0.1,localhost',
       no_proxy: '127.0.0.1,localhost'
     }
@@ -481,6 +521,33 @@ try {
     await page.waitForSelector('[data-testid="samples-banner"]', { state: 'detached' });
   });
 
+  await step('Updates: finds the new release, downloads + verifies it in the background, offers restart', async () => {
+    await page.click('[data-nav="settings"]');
+    await page.waitForSelector('[data-testid="settings-updates"] [data-testid="update-status"][data-status="ready"]', { timeout: 15_000 });
+    assert.match(await page.locator('[data-testid="settings-updates"]').innerText(), /Foundry KB v[\d.]+ → v99\.0\.0/);
+    await page.waitForSelector('[data-testid="update-pill"]:has-text("UPDATE READY")');
+    assert.match(await page.locator('[data-testid="app-version"]').innerText(), /update 99\.0\.0/);
+    await page.click('[data-testid="update-notes"] summary');
+    assert.match(await page.locator('[data-testid="update-notes"]').innerText(), /Zebra stripes/);
+    // Extracted bundle is staged in userData; install itself only runs from a packaged macOS app.
+    assert.ok(existsSync(path.join(userData, 'updates', 'Foundry-KB-99.0.0', 'Foundry KB.app', 'Contents', 'MacOS')));
+    assert.match(await page.locator('[data-testid="update-blocker"]').innerText(), /test mode/);
+    await page.locator('[data-testid="settings-updates"]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(shotsDir, 'settings-updates.png') });
+
+    // Release pulled → back to up to date.
+    feed.tag = 'v0.0.0';
+    await page.click('[data-testid="update-check"]');
+    await page.waitForSelector('[data-testid="update-status"][data-status="up-to-date"]', { timeout: 10_000 });
+    await page.waitForSelector('[data-testid="update-pill"]', { state: 'detached' });
+
+    // A corrupted download is refused.
+    feed.tag = 'v99.0.1';
+    feed.digest = 'sha256:' + '0'.repeat(64);
+    await page.click('[data-testid="update-check"]');
+    await page.waitForSelector('[data-testid="update-status"][data-status="error"]:has-text("checksum mismatch")', { timeout: 10_000 });
+  });
+
   await step('no renderer errors or CSP violations', async () => {
     assert.deepEqual(consoleErrors, []);
   });
@@ -493,5 +560,6 @@ try {
 } finally {
   await app?.close().catch(() => undefined);
   await mock.close();
+  feedServer.close();
   rmSync(tmp, { recursive: true, force: true });
 }

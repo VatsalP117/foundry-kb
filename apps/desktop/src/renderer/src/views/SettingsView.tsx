@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { AppPrefs, ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
+import type { AppPrefs, UpdateState, ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
 import { ClearSamples } from '../components/ClearSamples';
 import { api } from '../lib/api';
 import { shortcutLabel } from '../lib/format';
@@ -533,6 +533,8 @@ export function SettingsView() {
         </p>
         <ClearSamples variant="inline" />
       </Section>
+
+      <UpdatesSection />
     </div>
   );
 }
@@ -637,6 +639,108 @@ function HabitsSection() {
           )}
         </div>
       )}
+    </Section>
+  );
+}
+
+const fmtSize = (bytes: number | null | undefined): string => (bytes ? `${(bytes / 1_048_576).toFixed(0)} MB` : '');
+
+const STATUS_TEXT: Record<UpdateState['status'], string> = {
+  idle: 'Not checked yet.',
+  checking: 'Checking…',
+  'up-to-date': 'You’re up to date.',
+  available: 'A new version is available.',
+  downloading: 'Downloading…',
+  verifying: 'Verifying the download…',
+  ready: 'Downloaded and ready — restart to finish updating.',
+  error: 'Something went wrong.'
+};
+
+/** Version, update status and the one button that matters right now. */
+function UpdatesSection() {
+  const update = useApp((s) => s.update);
+  const [installError, setInstallError] = useState<string | null>(null);
+  if (!update) return null;
+  const u = update;
+  const busy = u.status === 'checking' || u.status === 'downloading' || u.status === 'verifying';
+  const btn = (label: string, onClick: () => void, primary: boolean, testId: string, disabled = false) => (
+    <button
+      type="button"
+      data-testid={testId}
+      disabled={disabled}
+      onClick={onClick}
+      className="kb-mono text-xs px-3 py-1.5 rounded border font-semibold disabled:opacity-40"
+      style={primary ? { background: 'var(--kb-accent)', borderColor: 'var(--kb-accent)', color: '#09090b' } : { borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text-2)' }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <Section code="5" title="UPDATES" note="New versions come from the project’s GitHub Releases. Your library is never touched by an update." testId="settings-updates">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="text-sm">
+            Foundry KB <span className="kb-mono">v{u.currentVersion}</span>
+            {u.latestVersion && u.status !== 'up-to-date' && (
+              <>
+                {' '}
+                → <span className="kb-mono" style={{ color: 'var(--kb-accent)' }}>v{u.latestVersion}</span>
+              </>
+            )}
+          </div>
+          <div className="text-xs" data-testid="update-status" data-status={u.status} style={{ color: u.status === 'error' ? 'var(--kb-accent)' : 'var(--kb-text-3)' }}>
+            {u.status === 'error' && u.error ? u.error : STATUS_TEXT[u.status]}
+            {u.status === 'downloading' && u.progress != null ? ` ${u.progress}%${u.downloadSize ? ` of ${fmtSize(u.downloadSize)}` : ''}` : ''}
+            {u.lastCheckedAt && (u.status === 'up-to-date' || u.status === 'idle') ? ` Last checked ${new Date(u.lastCheckedAt).toLocaleString()}.` : ''}
+          </div>
+          {!u.canInstall && u.blocker && (
+            <div className="text-xs" style={{ color: 'var(--kb-amber)' }} data-testid="update-blocker">
+              {u.blocker}
+            </div>
+          )}
+          {installError && (
+            <div className="text-xs" style={{ color: 'var(--kb-accent)' }}>
+              {installError}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {u.status === 'ready'
+            ? btn('RESTART TO UPDATE', () => void window.foundry.update.install().then((r) => setInstallError(r.ok ? null : (r.error ?? 'install failed'))), true, 'update-install', !u.canInstall)
+            : u.status === 'available' && !u.autoUpdate
+              ? btn(`DOWNLOAD${u.downloadSize ? ` (${fmtSize(u.downloadSize)})` : ''}`, () => void window.foundry.update.download(), true, 'update-download')
+              : null}
+          {btn(u.status === 'checking' ? 'CHECKING…' : 'CHECK NOW', () => void window.foundry.update.check(), false, 'update-check', busy)}
+        </div>
+      </div>
+
+      {u.downloadSize != null && u.status === 'downloading' && (
+        <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--kb-surface-2)' }}>
+          <div className="h-full" style={{ width: `${u.progress ?? 0}%`, background: 'var(--kb-accent)' }} />
+        </div>
+      )}
+
+      {u.notes && u.status !== 'up-to-date' && (
+        <details className="kb-card-2 rounded-lg p-3 text-xs" data-testid="update-notes">
+          <summary className="cursor-pointer kb-mono" style={{ color: 'var(--kb-text-2)' }}>
+            WHAT’S NEW IN v{u.latestVersion}
+          </summary>
+          <pre className="whitespace-pre-wrap mt-2 leading-relaxed" style={{ color: 'var(--kb-text-2)', fontFamily: 'inherit' }}>
+            {u.notes}
+          </pre>
+          {u.releaseUrl && (
+            <a href={u.releaseUrl} target="_blank" rel="noreferrer" className="underline kb-mono" style={{ color: 'var(--kb-accent)' }}>
+              Release page ↗
+            </a>
+          )}
+        </details>
+      )}
+
+      <label className="flex items-center gap-2 text-xs cursor-pointer pt-3 border-t" style={{ color: 'var(--kb-text-2)', borderColor: 'var(--kb-border)' }}>
+        <input type="checkbox" data-testid="update-auto" checked={u.autoUpdate} onChange={(e) => void window.foundry.update.setAuto(e.target.checked)} />
+        Check for updates automatically and download them in the background (you choose when to restart)
+      </label>
     </Section>
   );
 }

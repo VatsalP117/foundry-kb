@@ -23,6 +23,14 @@ const api: FoundryApi = {
   },
   reviewPulse: () => ipcRenderer.invoke(IPC.reviewPulse),
   clearSamples: () => ipcRenderer.invoke(IPC.samplesClear),
+  update: {
+    state: () => ipcRenderer.invoke(IPC.updateGetState),
+    check: () => ipcRenderer.invoke(IPC.updateCheck),
+    download: () => ipcRenderer.invoke(IPC.updateDownload),
+    install: () => ipcRenderer.invoke(IPC.updateInstall),
+    setAuto: (enabled) => ipcRenderer.invoke(IPC.updateSetAuto, enabled),
+    onState: (listener) => subscribe(IPC.evUpdate, listener)
+  },
   prefs: {
     get: () => ipcRenderer.invoke(IPC.prefsGet),
     set: (patch) => ipcRenderer.invoke(IPC.prefsSet, patch)

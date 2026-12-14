@@ -48,11 +48,14 @@ export function App() {
       markMilestone('captured');
     });
     const offNavigate = api.onNavigate((target) => useApp.getState().setView(target));
+    void api.update.state().then((update) => useApp.setState({ update }));
+    const offUpdate = api.update.onState((update) => useApp.setState({ update }));
     return () => {
       offVault();
       offActivity();
       offCapture();
       offNavigate();
+      offUpdate();
       if (timer) clearTimeout(timer);
     };
   }, []);

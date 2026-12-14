@@ -81,6 +81,11 @@ export const IPC = {
   prefsGet: 'prefs:get',
   prefsSet: 'prefs:set',
   samplesClear: 'samples:clear',
+  updateGetState: 'update:get-state',
+  updateCheck: 'update:check',
+  updateDownload: 'update:download',
+  updateInstall: 'update:install',
+  updateSetAuto: 'update:set-auto',
   search: 'search:query',
   radar: 'radar:stats',
   questionsList: 'questions:list',
@@ -119,7 +124,9 @@ export const IPC = {
   /** Global "save clipboard" shortcut / tray item → renderer opens Save prefilled. */
   evCapture: 'capture:clipboard',
   /** Notification / tray click → renderer switches view. */
-  evNavigate: 'app:navigate'
+  evNavigate: 'app:navigate',
+  /** Updater state changes. */
+  evUpdate: 'update:state'
 } as const;
 
 export interface AgentConnection {
@@ -226,6 +233,29 @@ export interface ClearSamplesUiResult {
   /** Sample topics kept because they hold the person's own saves or notes. */
   kept?: number;
   commit?: string | null;
+}
+
+export type UpdateStatus = 'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
+
+/** In-app updater (GitHub Releases → download → verify → swap bundle on restart). */
+export interface UpdateState {
+  status: UpdateStatus;
+  currentVersion: string;
+  /** Check a few times a day and download new versions in the background. */
+  autoUpdate: boolean;
+  /** False when this copy can't replace itself (dev build, not in a writable folder, …). */
+  canInstall: boolean;
+  /** Why it can't, in plain words. */
+  blocker: string | null;
+  lastCheckedAt: string | null;
+  latestVersion?: string;
+  notes?: string;
+  releaseUrl?: string;
+  publishedAt?: string | null;
+  downloadSize?: number | null;
+  /** 0–100 while downloading. */
+  progress?: number;
+  error?: string;
 }
 
 export interface CaptureMessage {
@@ -373,6 +403,14 @@ export interface FoundryApi {
   };
   reviewPulse(): Promise<ReviewPulse>;
   clearSamples(): Promise<ClearSamplesUiResult>;
+  update: {
+    state(): Promise<UpdateState>;
+    check(): Promise<UpdateState>;
+    download(): Promise<UpdateState>;
+    install(): Promise<{ ok: boolean; error?: string }>;
+    setAuto(enabled: boolean): Promise<UpdateState>;
+    onState(listener: (state: UpdateState) => void): Unsubscribe;
+  };
   prefs: {
     get(): Promise<AppPrefs>;
     set(patch: Partial<Omit<AppPrefs, 'captureShortcutActive'>>): Promise<AppPrefs>;

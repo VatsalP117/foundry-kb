@@ -119,7 +119,8 @@ export function registerHabits({ ctx, getWindow, icon }: HabitDeps): { refresh: 
   ipcMain.handle(IPC.prefsSet, (_e, raw: unknown) => {
     const patch = PrefsPatchSchema.parse(raw);
     const next = { ...loadPrefs(), ...patch };
-    writeUserSettings({ prefs: next });
+    // Merge: other modules (the updater) keep their own keys in prefs too.
+    writeUserSettings({ prefs: { ...(readUserSettings().prefs ?? {}), ...next } });
     if (patch.captureShortcut) bindShortcut(next.captureShortcut);
     refresh();
     return currentPrefs();

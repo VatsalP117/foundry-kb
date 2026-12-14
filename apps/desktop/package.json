@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "productName": "Foundry KB",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Foundry KB — local-first macOS knowledge base for active learning.",
   "type": "module",
@@ -44,5 +44,6 @@
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
-  "author": "Foundry KB"
+  "author": "Foundry KB",
+  "repository": "github:VatsalP117/foundry-kb"
 }

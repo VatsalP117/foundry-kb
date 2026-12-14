@@ -1,8 +1,24 @@
 @import 'tailwindcss';
+/* Geist (SIL OFL 1.1), bundled locally — the app never fetches fonts at runtime. */
+@import '@fontsource-variable/geist';
+
+/*
+ * Metric-matched local fallback (same technique as next/font): Arial scaled so
+ * Geist and its fallback occupy identical space, avoiding layout shift.
+ * Values derived from @capsizecss/metrics (Geist vs Arial xWidthAvg).
+ */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica');
+  ascent-override: 95.94%;
+  descent-override: 28.16%;
+  line-gap-override: 0%;
+  size-adjust: 104.76%;
+}
 
 /* Factory design tokens — copied from docs/ui-mockup.html. */
 .kb-shell {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  font-family: Geist, 'Geist Variable', 'Geist Fallback', sans-serif;
   --kb-bg: #08080a;
   --kb-surface: #0f0f12;
   --kb-surface-2: #15151a;

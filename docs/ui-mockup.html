@@ -4,11 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Foundry KB — macOS App Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     /* Scoped Factory-inspired theme tokens (never overrides host :root) */
     .kb-shell {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      font-family: Geist, "Geist Fallback", sans-serif;
       --kb-bg: #08080a;
       --kb-surface: #0f0f12;
       --kb-surface-2: #15151a;
@@ -1193,7 +1196,7 @@
                       />
                       <circle cx="${p.x - 78}" cy="${p.y - 9}" r="4.5" fill="${m.color}" />
                       <text x="${p.x - 66}" y="${p.y - 5}" fill="var(--kb-text-3)" font-family="SF Mono, monospace" font-size="12">${c.domain}</text>
-                      <text x="${p.x - 82}" y="${p.y + 15}" fill="var(--kb-text)" font-family="-apple-system, sans-serif" font-size="12" font-weight="600">${escapeHtml(shortTitle)}</text>
+                      <text x="${p.x - 82}" y="${p.y + 15}" fill="var(--kb-text)" font-family="Geist, sans-serif" font-size="12" font-weight="600">${escapeHtml(shortTitle)}</text>
                     </g>
                   `;
                 }).join('')}

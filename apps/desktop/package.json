@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {

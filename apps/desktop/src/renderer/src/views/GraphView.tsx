@@ -95,7 +95,7 @@ export function GraphView() {
           {graph && graph.nodes.length > 0 && (
             <svg viewBox={`0 0 ${graph.width} ${graph.height}`} className="w-full min-w-[640px] h-auto select-none" data-testid="dag-svg">
               {graph.layers.map((l) => (
-                <text key={l.id} x={l.x} y={28} textAnchor="middle" fill="var(--kb-text-3)" fontFamily="'SF Mono', 'Geist Mono', ui-monospace, Menlo, monospace" fontSize={12}>
+                <text key={l.id} x={l.x} y={28} textAnchor="middle" fill="var(--kb-text-3)" fontFamily="var(--kb-font-mono)" fontSize={12}>
                   {l.label}
                 </text>
               ))}
@@ -159,7 +159,7 @@ export function GraphView() {
                       strokeWidth={active ? 2 : 1}
                     />
                     <circle cx={n.x - 78} cy={n.y - 9} r={4.5} fill={m.color} />
-                    <text x={n.x - 66} y={n.y - 5} fill="var(--kb-text-3)" fontFamily="'SF Mono', 'Geist Mono', ui-monospace, Menlo, monospace" fontSize={11}>
+                    <text x={n.x - 66} y={n.y - 5} fill="var(--kb-text-3)" fontFamily="var(--kb-font-mono)" fontSize={11}>
                       {n.domain}
                     </text>
                     <text x={n.x - 82} y={n.y + 15} fill="var(--kb-text)" fontSize={12} fontWeight={600}>

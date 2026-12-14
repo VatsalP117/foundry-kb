@@ -163,16 +163,97 @@ export interface VectorHit {
   similarity: number;
 }
 
+interface VectorMatrix {
+  stamp: string;
+  refs: Array<{ entityType: SearchableType; entityId: string }>;
+  /** Row-major, each row L2-normalised (zero rows stay zero). */
+  data: Float32Array;
+  dims: number;
+}
+
+/**
+ * Decoded, pre-normalised embedding matrices per (db, model, dims). Decoding and normalising every
+ * blob on each keystroke dominated ⌘K latency. `embeddings_version` is bumped by triggers on every
+ * write, so writes from this process or from the MCP server invalidate the cache.
+ */
+const matrixCache = new WeakMap<DB, Map<string, VectorMatrix>>();
+
+function loadMatrix(db: DB, dims: number, model?: string): VectorMatrix {
+  const where = model ? 'WHERE model = ? AND dims = ?' : 'WHERE dims = ?';
+  const params = model ? [model, dims] : [dims];
+  const stamp = String(
+    (db.prepare('SELECT version FROM embeddings_version WHERE id = 1').get() as { version: number } | undefined)?.version
+  );
+  const cacheKey = `${model ?? ''}\u0000${dims}`;
+  let perDb = matrixCache.get(db);
+  if (!perDb) matrixCache.set(db, (perDb = new Map()));
+  const cached = perDb.get(cacheKey);
+  if (cached?.stamp === stamp) return cached;
+
+  const rows = db.prepare(`SELECT entity_type, entity_id, vector FROM embeddings ${where}`).all(...params) as Array<{
+    entity_type: SearchableType;
+    entity_id: string;
+    vector: Buffer;
+  }>;
+  const data = new Float32Array(rows.length * dims);
+  const refs = rows.map((r, i) => {
+    const v = blobToVector(r.vector);
+    let n = 0;
+    for (let j = 0; j < dims; j++) n += (v[j] as number) * (v[j] as number);
+    const inv = n === 0 ? 0 : 1 / Math.sqrt(n);
+    const off = i * dims;
+    for (let j = 0; j < dims; j++) data[off + j] = (v[j] as number) * inv;
+    return { entityType: r.entity_type, entityId: r.entity_id };
+  });
+  const matrix = { stamp, refs, data, dims };
+  perDb.set(cacheKey, matrix);
+  return matrix;
+}
+
 export function vectorSearch(db: DB, queryVector: Float32Array, limit = CANDIDATES_PER_RETRIEVER, model?: string): VectorHit[] {
-  const rows = (
-    model
-      ? db.prepare('SELECT entity_type, entity_id, dims, vector FROM embeddings WHERE model = ? AND dims = ?').all(model, queryVector.length)
-      : db.prepare('SELECT entity_type, entity_id, dims, vector FROM embeddings WHERE dims = ?').all(queryVector.length)
-  ) as Array<{ entity_type: SearchableType; entity_id: string; dims: number; vector: Buffer }>;
-  return rows
-    .map((r) => ({ entityType: r.entity_type, entityId: r.entity_id, similarity: cosineSimilarity(queryVector, blobToVector(r.vector)) }))
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, limit);
+  const dims = queryVector.length;
+  if (dims === 0) return [];
+  const m = loadMatrix(db, dims, model);
+  let qn = 0;
+  for (let j = 0; j < dims; j++) qn += (queryVector[j] as number) * (queryVector[j] as number);
+  const qinv = qn === 0 ? 0 : 1 / Math.sqrt(qn);
+  const n = m.refs.length;
+  const scores = new Float32Array(n);
+  const { data } = m;
+  for (let i = 0; i < n; i++) {
+    let dot = 0;
+    const off = i * dims;
+    for (let j = 0; j < dims; j++) dot += (data[off + j] as number) * (queryVector[j] as number);
+    scores[i] = dot * qinv;
+  }
+  // Top-k by index: avoids allocating and sorting one object per stored vector.
+  const order = Array.from({ length: n }, (_, i) => i);
+  const cutoff = n > limit * 4 ? kthLargest(scores, limit) : -Infinity;
+  const top = cutoff === -Infinity ? order : order.filter((i) => (scores[i] as number) >= cutoff);
+  return top
+    .sort((a, b) => (scores[b] as number) - (scores[a] as number))
+    .slice(0, limit)
+    .map((i) => ({ ...m.refs[i]!, similarity: scores[i] as number }));
+}
+
+/** The k-th largest value (k ≥ 1), keeping a sorted window of the k largest seen so far. */
+function kthLargest(values: Float32Array, k: number): number {
+  const heap: number[] = [];
+  for (const v of values) {
+    if (heap.length < k) {
+      heap.push(v);
+      if (heap.length === k) heap.sort((a, b) => a - b);
+    } else if (v > (heap[0] as number)) {
+      // Insert v into the sorted window, dropping the smallest.
+      let i = 1;
+      while (i < k && (heap[i] as number) < v) {
+        heap[i - 1] = heap[i] as number;
+        i++;
+      }
+      heap[i - 1] = v;
+    }
+  }
+  return heap.length < k ? -Infinity : (heap[0] as number);
 }
 
 // ---------------------------------------------------------------------------

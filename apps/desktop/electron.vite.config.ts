@@ -71,6 +71,8 @@ export default defineConfig({
     root: resolve(__dirname, 'src/renderer'),
     plugins: [react(), tailwindcss(), cspPlugin()],
     build: {
+      // electron-vite leaves output unminified; minifying the renderer cuts it ~3x and speeds first paint.
+      minify: true,
       rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } }
     }
   }

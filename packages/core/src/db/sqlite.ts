@@ -144,6 +144,31 @@ const MIGRATIONS: readonly string[] = [
     body,
     tokenize = 'porter unicode61'
   );
+  `,
+  // v2 — performance: file_path lookups ran a full table scan per indexed file, and FTS5 can only
+  // delete efficiently by rowid, so (entity_type, entity_id) → FTS rowid lives in an indexed side table.
+  // Together these made a full sync O(N²).
+  `
+  CREATE INDEX idx_concepts_file ON concepts(file_path);
+  CREATE INDEX idx_sources_file ON sources(file_path);
+  CREATE INDEX idx_questions_file ON questions(file_path);
+  CREATE INDEX idx_digests_file ON digests(file_path);
+
+  CREATE TABLE search_docs (
+    rowid INTEGER PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    UNIQUE (entity_type, entity_id)
+  );
+  INSERT OR IGNORE INTO search_docs (rowid, entity_type, entity_id)
+    SELECT rowid, entity_type, entity_id FROM search_fts;
+
+  -- Bumped on every embeddings write (from any process) so search can cache decoded vectors.
+  CREATE TABLE embeddings_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL);
+  INSERT INTO embeddings_version (id, version) VALUES (1, 0);
+  CREATE TRIGGER embeddings_ai AFTER INSERT ON embeddings BEGIN UPDATE embeddings_version SET version = version + 1; END;
+  CREATE TRIGGER embeddings_au AFTER UPDATE ON embeddings BEGIN UPDATE embeddings_version SET version = version + 1; END;
+  CREATE TRIGGER embeddings_ad AFTER DELETE ON embeddings BEGIN UPDATE embeddings_version SET version = version + 1; END;
   `
 ];
 

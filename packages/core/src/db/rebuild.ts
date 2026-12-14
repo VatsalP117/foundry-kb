@@ -13,7 +13,7 @@ import type { DB } from './sqlite.js';
  * re-embedded) and `mcp_activity` (history that exists only in SQLite).
  */
 
-const DERIVED_TABLES = ['concept_sources', 'concept_links', 'drills', 'concepts', 'sources', 'questions', 'digests', 'index_errors', 'search_fts'] as const;
+const DERIVED_TABLES = ['concept_sources', 'concept_links', 'drills', 'concepts', 'sources', 'questions', 'digests', 'index_errors', 'search_fts', 'search_docs'] as const;
 
 export interface RebuildIndexResult {
   indexed: number;

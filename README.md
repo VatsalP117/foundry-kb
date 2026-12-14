@@ -49,12 +49,13 @@ Point it at any OpenAI-compatible endpoint with environment variables:
 
 | Variable | Meaning |
 | :--- | :--- |
-| `FOUNDRY_LLM_PRESET` | `openai` · `openrouter` · `ollama` · `lmstudio` · `custom` · `claude-cli` |
+| `FOUNDRY_LLM_PRESET` | `openai` · `openrouter` · `opencode-go` · `ollama` · `lmstudio` · `custom` · `claude-cli` |
 | `FOUNDRY_LLM_BASE_URL` | Override the preset base URL (implies `custom` if no preset) |
 | `FOUNDRY_LLM_API_KEY` | API key (never written to the vault) |
 | `FOUNDRY_LLM_MODEL` | Chat / synthesis model |
 | `FOUNDRY_EMBED_MODEL` | Embedding model (empty → BM25-only search) |
 | `FOUNDRY_EMBED_BASE_URL` / `FOUNDRY_EMBED_API_KEY` | Separate embedding endpoint (e.g. local Ollama) |
+| `FOUNDRY_LLM_HEADERS` | Extra non-secret HTTP headers as JSON, e.g. `{"X-Title":"Foundry KB"}` |
 
 ```bash
 # Local Ollama for both chat and embeddings
@@ -65,6 +66,10 @@ FOUNDRY_LLM_PRESET=ollama FOUNDRY_LLM_MODEL=qwen2.5:14b FOUNDRY_EMBED_MODEL=nomi
 FOUNDRY_LLM_PRESET=openrouter FOUNDRY_LLM_API_KEY=sk-or-... FOUNDRY_LLM_MODEL=anthropic/claude-sonnet-4 \
 FOUNDRY_EMBED_BASE_URL=http://localhost:11434/v1 FOUNDRY_EMBED_MODEL=nomic-embed-text \
   pnpm --filter @foundry/core run smoke:ingest
+
+# OpenCode Go subscription (chat + embeddings; the preset sends the required
+# per-session `x-opencode-session` header automatically)
+FOUNDRY_LLM_PRESET=opencode-go FOUNDRY_LLM_API_KEY=... pnpm --filter @foundry/core run smoke:ingest
 
 # Local Claude Code CLI bridge (`claude -p`)
 FOUNDRY_LLM_PRESET=claude-cli pnpm --filter @foundry/core run smoke:ingest

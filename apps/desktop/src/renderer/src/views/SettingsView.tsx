@@ -3,7 +3,7 @@ import type { ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResul
 import { api } from '../lib/api';
 import { useApp } from '../store/app';
 
-const PRESET_ORDER: ProviderPreset[] = ['openai', 'openrouter', 'ollama', 'lmstudio', 'custom', 'claude-cli'];
+const PRESET_ORDER: ProviderPreset[] = ['openai', 'openrouter', 'opencode-go', 'ollama', 'lmstudio', 'custom', 'claude-cli'];
 
 const inputStyle = { background: 'var(--kb-bg)', borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text)' };
 

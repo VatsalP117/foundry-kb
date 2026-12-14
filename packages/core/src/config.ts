@@ -54,7 +54,7 @@ export function vaultPaths(root: string): VaultPaths {
 // LLM provider profiles (non-secret parts only)
 // ---------------------------------------------------------------------------
 
-export const PROVIDER_PRESETS = ['openai', 'openrouter', 'ollama', 'lmstudio', 'custom', 'claude-cli'] as const;
+export const PROVIDER_PRESETS = ['openai', 'openrouter', 'opencode-go', 'ollama', 'lmstudio', 'custom', 'claude-cli'] as const;
 export const ProviderPresetSchema = z.enum(PROVIDER_PRESETS);
 export type ProviderPreset = z.infer<typeof ProviderPresetSchema>;
 

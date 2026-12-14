@@ -17,6 +17,21 @@ export interface ResolvedProviders {
   label: string;
 }
 
+/** Parse FOUNDRY_LLM_HEADERS (a JSON object of non-secret extra headers). */
+function headersFromEnv(raw: string | undefined): Record<string, string> {
+  if (!raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('FOUNDRY_LLM_HEADERS must be a JSON object of header → value');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some((v) => typeof v !== 'string')) {
+    throw new Error('FOUNDRY_LLM_HEADERS must be a JSON object of header → value');
+  }
+  return parsed as Record<string, string>;
+}
+
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env, config?: VaultConfig): ResolvedProviders {
   const presetRaw = env.FOUNDRY_LLM_PRESET ?? (env.FOUNDRY_LLM_BASE_URL ? 'custom' : '');
   let chat: LlmProvider | null = null;
@@ -28,7 +43,8 @@ export function providersFromEnv(env: NodeJS.ProcessEnv = process.env, config?: 
       ...(env.FOUNDRY_LLM_BASE_URL ? { baseURL: env.FOUNDRY_LLM_BASE_URL } : {}),
       ...(env.FOUNDRY_LLM_MODEL ? { chatModel: env.FOUNDRY_LLM_MODEL } : {}),
       ...(env.FOUNDRY_EMBED_MODEL !== undefined ? { embeddingModel: env.FOUNDRY_EMBED_MODEL } : {}),
-      ...(env.FOUNDRY_CLAUDE_CLI ? { cliPath: env.FOUNDRY_CLAUDE_CLI } : {})
+      ...(env.FOUNDRY_CLAUDE_CLI ? { cliPath: env.FOUNDRY_CLAUDE_CLI } : {}),
+      ...(env.FOUNDRY_LLM_HEADERS ? { headers: { ...PRESET_DEFAULTS[presetRaw as ProviderPreset].defaultHeaders, ...headersFromEnv(env.FOUNDRY_LLM_HEADERS) } } : {})
     });
     chat = createProvider({ profile, apiKey: env.FOUNDRY_LLM_API_KEY ?? null });
   } else if (config?.activeChatProfileId) {

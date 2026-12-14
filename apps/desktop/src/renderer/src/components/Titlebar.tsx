@@ -8,11 +8,8 @@ export function Titlebar() {
   const askOpen = useApp((s) => s.askOpen);
   const setAskOpen = useApp((s) => s.setAskOpen);
   const setSearchOpen = useApp((s) => s.setSearchOpen);
-  const openIngest = useApp((s) => s.openIngest);
   const isMac = window.foundry.platform === 'darwin';
 
-  const git = info?.git;
-  const gitLabel = !git ? '…' : !git.isRepo ? 'no git' : git.clean ? 'git clean' : `${git.modified.length} uncommitted`;
   const liveAgents = (info?.agents ?? []).slice(0, 2).map((a) => agentLabel(a.agent).toUpperCase());
 
   return (
@@ -29,13 +26,6 @@ export function Titlebar() {
           F
         </span>
         <span className="kb-mono text-xs font-semibold tracking-wider uppercase truncate">FOUNDRY // KB</span>
-        <span
-          className="hidden md:inline-block kb-mono text-xs px-2 py-0.5 rounded border truncate"
-          title={info?.vaultPath}
-          style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}
-        >
-          {info ? `${info.vaultDisplay} · ${gitLabel}` : 'opening vault…'}
-        </span>
       </div>
 
       <button
@@ -49,7 +39,7 @@ export function Titlebar() {
           <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
           </svg>
-          <span>Search concepts, sources, mental models...</span>
+          <span>Search or ask your library…</span>
         </span>
         <kbd className="kb-mono text-xs px-1.5 py-0.5 rounded border" style={{ borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text-2)' }}>
           {isMac ? '⌘K' : 'Ctrl K'}
@@ -66,20 +56,11 @@ export function Titlebar() {
             <span className="w-1.5 h-1.5 rounded-full kb-pulse" style={{ background: 'var(--kb-green)' }} />
             MCP LIVE{liveAgents.length ? ` · ${liveAgents.join(' + ')}` : ''}
           </div>
-        ) : (
-          <div
-            data-testid="mcp-badge"
-            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-md border kb-mono text-xs"
-            style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}
-          >
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--kb-text-3)' }} />
-            MCP IDLE
-          </div>
-        )}
+        ) : null}
         <button
           type="button"
           data-testid="open-ask"
-          title="Ask My Vault"
+          title="Ask a question — answered from what you've saved"
           onClick={() => setAskOpen(!askOpen)}
           className="px-2.5 py-1 rounded-md border kb-mono text-xs kb-interactive"
           style={{
@@ -98,15 +79,6 @@ export function Titlebar() {
           style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-2)' }}
         >
           {theme === 'dark' ? 'DARK' : 'LIGHT'}
-        </button>
-        <button
-          type="button"
-          data-testid="open-ingest"
-          onClick={() => openIngest()}
-          className="px-3 py-1.5 rounded-md kb-mono text-xs font-semibold tracking-wide transition-colors"
-          style={{ background: 'var(--kb-accent)', color: '#09090b' }}
-        >
-          + INGEST
         </button>
       </div>
     </header>

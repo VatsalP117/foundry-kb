@@ -1,156 +1,140 @@
+import { agentLabel } from '../lib/format';
 import { useApp, type ViewId } from '../store/app';
-import { agentLabel, relativeTime } from '../lib/format';
 
-const NAV_ITEMS: Array<{ id: ViewId; code: string; label: string }> = [
-  { id: 'radar', code: '01', label: 'Mastery Radar' },
-  { id: 'wiki', code: '02', label: 'Living Wiki' },
-  { id: 'graph', code: '03', label: 'Domain DAG' },
-  { id: 'recall', code: '04', label: 'Daily Recall' },
-  { id: 'questions', code: '05', label: 'Open Questions' },
-  { id: 'settings', code: '06', label: 'Settings' }
+interface NavItem {
+  id: ViewId;
+  label: string;
+  hint: string;
+  key?: string;
+}
+
+/** The habit loop: what you do every day. */
+const CORE: NavItem[] = [
+  { id: 'today', label: 'Today', hint: 'What to do next', key: '1' },
+  { id: 'recall', label: 'Review', hint: 'Keep it from fading', key: '2' },
+  { id: 'library', label: 'Library', hint: 'Everything you saved', key: '3' }
+];
+
+/** Views that get more useful as the library grows. */
+const EXPLORE: NavItem[] = [
+  { id: 'radar', label: 'Progress', hint: 'How well you remember each topic' },
+  { id: 'graph', label: 'Map', hint: 'How your topics connect' },
+  { id: 'questions', label: 'Questions', hint: 'Big questions you’re working on' },
+  { id: 'digests', label: 'Weekly digest', hint: 'What you learned this week' }
 ];
 
 export function Sidebar() {
   const view = useApp((s) => s.view);
   const setView = useApp((s) => s.setView);
+  const openIngest = useApp((s) => s.openIngest);
   const radar = useApp((s) => s.radar);
   const info = useApp((s) => s.info);
-  const domainFilter = useApp((s) => s.domainFilter);
-  const setDomainFilter = useApp((s) => s.setDomainFilter);
+  const questions = useApp((s) => s.questions);
+  const isMac = window.foundry.platform === 'darwin';
+  const mod = isMac ? '⌘' : 'Ctrl ';
 
   const due = radar?.dueNow ?? 0;
-  const decaying = radar?.decaying ?? 0;
-  const domains = radar?.domains ?? [];
+  const topics = radar?.totalConcepts ?? 0;
+  const activeQuestions = questions.filter((q) => q.status === 'active').length;
+  // Wiki pages live under Library; keep it highlighted while reading one.
+  const current: ViewId = view === 'wiki' ? 'library' : view;
+
+  const badge = (id: ViewId): { text: string; accent: boolean } | null => {
+    if (id === 'recall' && due > 0) return { text: String(due), accent: true };
+    if (id === 'library' && topics > 0) return { text: String(topics), accent: false };
+    if (id === 'questions' && activeQuestions > 0) return { text: String(activeQuestions), accent: false };
+    return null;
+  };
+
+  const item = (it: NavItem, size: 'lg' | 'sm') => {
+    const active = current === it.id;
+    const b = badge(it.id);
+    return (
+      <button
+        key={it.id}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        data-nav={it.id}
+        title={`${it.hint}${it.key ? ` · ${mod}${it.key}` : ''}`}
+        onClick={() => setView(it.id)}
+        className={`w-full flex items-center justify-between px-2.5 ${size === 'lg' ? 'py-2 text-sm' : 'py-1.5 text-xs'} rounded-md transition-colors border`}
+        style={{
+          background: active ? 'var(--kb-surface-2)' : 'transparent',
+          borderColor: active ? 'var(--kb-border-strong)' : 'transparent',
+          color: active ? 'var(--kb-text)' : 'var(--kb-text-2)'
+        }}
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: active ? 'var(--kb-accent)' : 'transparent' }} />
+          <span className={active ? 'font-semibold' : ''}>{it.label}</span>
+        </span>
+        {b && (
+          <span
+            data-nav-badge={it.id}
+            className="kb-mono text-xs px-1.5 py-0.5 rounded font-semibold"
+            style={b.accent ? { background: 'var(--kb-accent)', color: '#09090b' } : { color: 'var(--kb-text-3)' }}
+          >
+            {b.text}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const agents = info?.agents ?? [];
 
   return (
     <aside
-      className="flex w-60 shrink-0 flex-col justify-between border-r p-3 select-none overflow-y-auto kb-scroll"
+      className="flex w-56 shrink-0 flex-col justify-between border-r p-3 select-none overflow-y-auto kb-scroll"
       style={{ background: 'var(--kb-surface)', borderColor: 'var(--kb-border)' }}
     >
       <div className="space-y-5">
+        <button
+          type="button"
+          data-testid="open-ingest"
+          onClick={() => openIngest()}
+          title={`Save a link, article, notes or AI chat · ${mod}N`}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-md kb-mono text-xs font-semibold"
+          style={{ background: 'var(--kb-accent)', color: '#09090b' }}
+        >
+          <span>+ SAVE SOMETHING</span>
+          <span style={{ opacity: 0.6 }}>{mod}N</span>
+        </button>
+
+        <nav role="tablist" aria-label="Main" className="space-y-0.5">
+          {CORE.map((it) => item(it, 'lg'))}
+        </nav>
+
         <div>
-          <div className="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2" style={{ color: 'var(--kb-text-3)' }}>
-            WORKSPACE
+          <div className="kb-mono text-xs uppercase tracking-widest px-2.5 mb-1.5" style={{ color: 'var(--kb-text-3)' }}>
+            EXPLORE
           </div>
-          <nav role="tablist" aria-label="Knowledge Base Sections" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const active = view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-nav={item.id}
-                  onClick={() => setView(item.id)}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs transition-colors border"
-                  style={{
-                    background: active ? 'var(--kb-surface-2)' : 'transparent',
-                    borderColor: active ? 'var(--kb-border-strong)' : 'transparent',
-                    color: active ? 'var(--kb-text)' : 'var(--kb-text-2)'
-                  }}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span className="kb-mono" style={{ color: active ? 'var(--kb-accent)' : 'var(--kb-text-3)' }}>
-                      {item.code}
-                    </span>
-                    <span className={active ? 'font-semibold' : ''}>{item.label}</span>
-                  </span>
-                  {item.id === 'recall' && due > 0 && (
-                    <span className="kb-mono text-xs px-1.5 py-0.5 rounded font-semibold" style={{ background: 'var(--kb-accent)', color: '#09090b' }}>
-                      {due}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <nav role="tablist" aria-label="Explore" className="space-y-0.5">
+            {EXPLORE.map((it) => item(it, 'sm'))}
           </nav>
-        </div>
-
-        <div>
-          <div className="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2 flex items-center justify-between" style={{ color: 'var(--kb-text-3)' }}>
-            <span>DOMAINS</span>
-            <span>{domains.length}</span>
-          </div>
-          <div className="space-y-1">
-            {domains.map((d) => {
-              const active = view === 'radar' && domainFilter === d.domain;
-              return (
-                <button
-                  key={d.domain}
-                  type="button"
-                  onClick={() => setDomainFilter(active ? 'ALL' : d.domain)}
-                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition-colors"
-                  style={{ background: active ? 'var(--kb-surface-2)' : 'transparent', color: active ? 'var(--kb-text)' : 'var(--kb-text-2)' }}
-                >
-                  <span className="kb-mono truncate">{d.domain}</span>
-                  <span className="kb-mono" style={{ color: 'var(--kb-text-3)' }}>
-                    {d.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <div className="kb-mono text-xs uppercase tracking-widest px-2.5 mb-2" style={{ color: 'var(--kb-text-3)' }}>
-            AI CONNECTIONS
-          </div>
-          <div className="kb-card-2 rounded-lg p-2.5 space-y-2 text-xs" data-testid="ai-connections">
-            {(info?.agents ?? []).length === 0 && (
-              <div className="kb-mono leading-relaxed" style={{ color: 'var(--kb-text-3)' }}>
-                No MCP clients yet · see README
-              </div>
-            )}
-            {(info?.agents ?? []).map((a) => (
-              <div key={a.agent} className="flex items-center justify-between gap-2" title={`last call ${relativeTime(a.lastSeen)}`}>
-                <span className="kb-mono truncate" style={{ color: 'var(--kb-text)' }}>
-                  {agentLabel(a.agent)}
-                </span>
-                <span className="kb-mono shrink-0" style={{ color: 'var(--kb-green)' }}>
-                  MCP ●
-                </span>
-              </div>
-            ))}
-            <div className="flex items-center justify-between gap-2">
-              <span className="kb-mono" style={{ color: 'var(--kb-text)' }}>
-                In-App LLM
-              </span>
-              <span
-                className="kb-mono truncate max-w-[110px] uppercase"
-                title={info?.llm.chat ?? 'Not configured'}
-                style={{ color: info?.llm.chat ? 'var(--kb-accent)' : 'var(--kb-text-3)' }}
-              >
-                {info?.llm.chat ?? 'NOT SET'}
-              </span>
-            </div>
-          </div>
         </div>
       </div>
 
-      <div className="kb-accent-card rounded-lg p-3 space-y-2 mt-4">
-        <div className="flex items-center justify-between">
-          <span className="kb-mono text-xs uppercase tracking-wider font-semibold" style={{ color: 'var(--kb-accent)' }}>
-            DAILY RECALL
-          </span>
-          <span className="kb-mono text-xs font-semibold" style={{ color: 'var(--kb-text)' }}>
-            {due > 0 ? `${due} DUE` : 'ALL CLEAR'}
-          </span>
+      <div className="space-y-2 mt-4">
+        {item({ id: 'settings', label: 'Settings', hint: 'AI model, reminders, vault' }, 'sm')}
+        <div className="px-2.5 pt-2 border-t space-y-1 kb-mono text-xs" style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }} data-testid="ai-connections">
+          <div className="flex items-center justify-between gap-2" title={info?.llm.chat ?? 'No AI model connected'}>
+            <span>AI model</span>
+            <span className="truncate max-w-[110px]" style={{ color: info?.llm.chat ? 'var(--kb-text-2)' : 'var(--kb-amber)' }}>
+              {info ? (info.llm.chat ?? 'not connected') : '…'}
+            </span>
+          </div>
+          {agents.slice(0, 3).map((a) => (
+            <div key={a.agent} className="flex items-center justify-between gap-2">
+              <span className="truncate">{agentLabel(a.agent)}</span>
+              <span style={{ color: 'var(--kb-green)' }}>● MCP</span>
+            </div>
+          ))}
+          <div className="truncate" title={info?.vaultPath}>
+            {info ? info.vaultDisplay : 'opening vault…'}
+          </div>
         </div>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--kb-text-2)' }}>
-          {decaying > 0
-            ? `${decaying} concept${decaying === 1 ? ' has' : 's have'} reached ${decaying === 1 ? 'its' : 'their'} FSRS review point — recall is slipping.`
-            : 'Nothing is decaying. Nice.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => setView('recall')}
-          className="w-full py-1.5 rounded kb-mono text-xs font-semibold transition-opacity hover:opacity-90"
-          style={{ background: 'var(--kb-accent)', color: '#09090b' }}
-        >
-          {due > 0 ? `START ${Math.min(due, 5)}-MIN DRILL →` : 'OPEN RECALL →'}
-        </button>
       </div>
     </aside>
   );

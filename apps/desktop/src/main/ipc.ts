@@ -25,6 +25,8 @@ import {
   listActivity,
   listConcepts,
   listQuestions,
+  listSources,
+  reviewPulse,
   radarStats,
   updateConcept,
   type FoundryContext,
@@ -71,6 +73,20 @@ export interface IpcDeps {
 }
 
 export function registerIpc({ ctx, broadcast }: IpcDeps): void {
+  const conceptTitles = (ids: string[]): Record<string, string> => {
+    const out: Record<string, string> = {};
+    const stmt = ctx.db.prepare('SELECT title FROM concepts WHERE id = ?');
+    for (const id of ids) out[id] = (stmt.get(id) as { title: string } | undefined)?.title ?? id;
+    return out;
+  };
+  const firstDue = (drillIds: string[]): string | null => {
+    if (drillIds.length === 0) return null;
+    const row = ctx.db
+      .prepare(`SELECT MIN(due) AS due FROM drills WHERE id IN (${drillIds.map(() => '?').join(',')})`)
+      .get(...drillIds) as { due: string | null };
+    return row.due;
+  };
+
   const handle = <A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void => {
     ipcMain.handle(channel, (_e: IpcMainInvokeEvent, ...args: unknown[]) => fn(...(args as A)));
   };
@@ -162,6 +178,8 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
   });
 
   handle(IPC.radar, () => radarStats(ctx.db));
+  handle(IPC.sourcesList, (limit: unknown) => listSources(ctx.db, { limit: z.number().int().min(1).max(1000).optional().parse(limit) ?? 200 }));
+  handle(IPC.reviewPulse, () => reviewPulse(ctx.db));
   handle(IPC.questionsList, () => listQuestions(ctx.db, { status: 'all' }));
   handle(IPC.activityList, (limit: unknown) => listActivity(ctx.db, { limit: z.number().int().min(1).max(200).optional().parse(limit) ?? 20 }));
 
@@ -238,6 +256,8 @@ export function registerIpc({ ctx, broadcast }: IpcDeps): void {
         files: result.files,
         commit: result.commit,
         warnings: result.warnings,
+        conceptTitles: conceptTitles([...result.created, ...result.merged]),
+        firstReviewAt: firstDue(result.drillsAdded),
         ...(result.previews ? { previews: result.previews } : {})
       };
     } catch (err) {

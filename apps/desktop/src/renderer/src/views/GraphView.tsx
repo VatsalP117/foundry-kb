@@ -50,9 +50,12 @@ export function GraphView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-            03 // FOCUSED DOMAIN DAG
+            EXPLORE // MAP
           </div>
-          <h1 className="text-xl font-semibold tracking-tight mt-1">Foundational → Applied Mental Model Map</h1>
+          <h1 className="text-xl font-semibold tracking-tight mt-1">How your topics connect</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+            Basics on the left, the things built on them to the right. Orange lines cross between subjects.
+          </p>
         </div>
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {domains.map((d) => {

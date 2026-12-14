@@ -28,6 +28,8 @@ import type {
   IngestTraceEvent,
   QuestionSummary,
   RadarStats,
+  ReviewPulse,
+  SavedSource,
   SearchHit,
   SearchResponse,
   SourceType
@@ -59,6 +61,8 @@ export type {
   IngestTraceEvent,
   QuestionSummary,
   RadarStats,
+  ReviewPulse,
+  SavedSource,
   SearchHit,
   SearchResponse,
   SourceType
@@ -70,6 +74,10 @@ export const IPC = {
   conceptsGet: 'concepts:get',
   conceptsUpdateDelta: 'concepts:update-delta',
   sourceRaw: 'sources:raw',
+  sourcesList: 'sources:list',
+  reviewPulse: 'review:pulse',
+  prefsGet: 'prefs:get',
+  prefsSet: 'prefs:set',
   search: 'search:query',
   radar: 'radar:stats',
   questionsList: 'questions:list',
@@ -104,7 +112,11 @@ export const IPC = {
   evActivity: 'activity:new',
   evIngestTrace: 'ingest:trace',
   evRecallToken: 'recall:token',
-  evAskToken: 'ask:token'
+  evAskToken: 'ask:token',
+  /** Global "save clipboard" shortcut / tray item → renderer opens Save prefilled. */
+  evCapture: 'capture:clipboard',
+  /** Notification / tray click → renderer switches view. */
+  evNavigate: 'app:navigate'
 } as const;
 
 export interface AgentConnection {
@@ -177,6 +189,10 @@ export interface IngestUiResult {
   commit?: string | null;
   warnings?: string[];
   previews?: Record<string, string>;
+  /** Display titles for every concept id in created / merged. */
+  conceptTitles?: Record<string, string>;
+  /** When the first new review card comes due (ISO). */
+  firstReviewAt?: string | null;
 }
 
 export interface VaultChangedEvent {
@@ -185,6 +201,24 @@ export interface VaultChangedEvent {
   entityId?: string;
   reason: 'watcher' | 'ingest' | 'edit' | 'mcp';
 }
+
+/** App-level (per machine, not per vault) habit preferences, stored in userData/settings.json. */
+export interface AppPrefs {
+  /** Daily "cards are ready" notification + Dock badge. */
+  reminderEnabled: boolean;
+  /** Local hour (0–23) after which the daily reminder may fire. */
+  reminderHour: number;
+  /** Global accelerator that saves the clipboard to the vault. */
+  captureShortcut: string;
+  /** Whether the shortcut was registered with the OS (false = taken by another app). */
+  captureShortcutActive?: boolean;
+}
+
+export interface CaptureMessage {
+  text: string;
+}
+
+export type NavigateTarget = 'today' | 'recall' | 'library';
 
 export interface IngestTraceMessage {
   runId: string;
@@ -321,7 +355,15 @@ export interface FoundryApi {
   };
   sources: {
     raw(sourceId: string): Promise<RawSourceResult | null>;
+    list(limit?: number): Promise<SavedSource[]>;
   };
+  reviewPulse(): Promise<ReviewPulse>;
+  prefs: {
+    get(): Promise<AppPrefs>;
+    set(patch: Partial<Omit<AppPrefs, 'captureShortcutActive'>>): Promise<AppPrefs>;
+  };
+  onCapture(listener: (message: CaptureMessage) => void): Unsubscribe;
+  onNavigate(listener: (target: NavigateTarget) => void): Unsubscribe;
   search(query: string, options?: { limit?: number; types?: Array<'concept' | 'source' | 'question'> }): Promise<SearchResponse>;
   radar(): Promise<RadarStats>;
   questions: {

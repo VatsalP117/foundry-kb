@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
+import type { AppPrefs, ProfileDraft, ProviderPreset, ProviderProfile, RebuildIndexUiResult, SettingsInfo, TestConnectionUiResult } from '../../../shared/api';
 import { api } from '../lib/api';
+import { shortcutLabel } from '../lib/format';
 import { useApp } from '../store/app';
 
 const PRESET_ORDER: ProviderPreset[] = ['openai', 'openrouter', 'opencode-go', 'ollama', 'lmstudio', 'custom', 'claude-cli'];
@@ -301,90 +302,18 @@ export function SettingsView() {
     <div className="max-w-4xl mx-auto space-y-5" data-testid="settings-view">
       <div>
         <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-          06 // SETTINGS
+          SETTINGS
         </div>
-        <h1 className="text-xl font-semibold tracking-tight mt-1">Vault, In-App LLM Providers & MCP Connections</h1>
+        <h1 className="text-xl font-semibold tracking-tight mt-1">Settings</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+            Your AI model, reminders and where your library lives. Everything is stored as plain Markdown files on this Mac.
+          </p>
       </div>
 
-      <Section code="A" title="VAULT" note="Plain Markdown + Git is the source of truth; the SQLite index is rebuilt from it.">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="kb-mono text-sm truncate" data-testid="settings-vault-path">
-              {info.vaultDisplay}
-            </div>
-            <div className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-              GIT: {info.git.isRepo ? `${info.git.branch ?? 'HEAD'} · ${info.git.clean ? 'clean' : `${info.git.modified.length} uncommitted`}` : 'not a repository'}
-              {info.vaultFromEnv ? ' · SET BY FOUNDRY_VAULT_PATH' : ''}
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              data-testid="rebuild-index"
-              disabled={rebuild === 'running'}
-              title="Drop the SQLite index and rebuild it from the Markdown files and .foundry/fsrs-state.json"
-              onClick={() => {
-                setRebuild('running');
-                void api.settings.rebuildIndex().then(async (r) => {
-                  setRebuild(r);
-                  await load();
-                  await refreshApp();
-                });
-              }}
-              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-50 flex items-center gap-2"
-              style={{ borderColor: 'var(--kb-border-strong)' }}
-            >
-              {rebuild === 'running' && <span className="kb-pulse inline-block w-1.5 h-1.5 rounded-full" style={{ background: 'var(--kb-accent)' }} />}
-              {rebuild === 'running' ? 'REBUILDING…' : 'REBUILD INDEX'}
-            </button>
-            <button type="button" onClick={revealInFinder} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border-strong)' }}>
-              {window.foundry.platform === 'darwin' ? 'REVEAL IN FINDER' : 'SHOW FOLDER'}
-            </button>
-            <button
-              type="button"
-              disabled={info.vaultFromEnv || picking}
-              title={info.vaultFromEnv ? 'Unset FOUNDRY_VAULT_PATH to choose a folder here' : 'Choose another folder; the app restarts on it'}
-              onClick={() => {
-                setPicking(true);
-                void api.settings.chooseVault().finally(() => setPicking(false));
-              }}
-              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-40"
-              style={{ borderColor: 'var(--kb-border-strong)' }}
-            >
-              CHANGE FOLDER…
-            </button>
-          </div>
-        </div>
-        {rebuild && rebuild !== 'running' && (
-          <div className="kb-mono text-xs space-y-1" data-testid="rebuild-result">
-            {rebuild.ok ? (
-              <div style={{ color: rebuild.errors?.length ? 'var(--kb-amber)' : 'var(--kb-green)' }}>
-                ✓ RE-INDEXED {rebuild.indexed} FILES IN {rebuild.durationMs}ms
-                {rebuild.embedded !== null && rebuild.embedded !== undefined ? ` · ${rebuild.embedded} EMBEDDED` : ' · NO EMBEDDER (BM25 ONLY)'}
-                {rebuild.orphanEmbeddingsRemoved ? ` · ${rebuild.orphanEmbeddingsRemoved} STALE VECTORS PRUNED` : ''}
-                {rebuild.errors?.length ? ` · ${rebuild.errors.length} FILE ERROR${rebuild.errors.length === 1 ? '' : 'S'}` : ''}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--kb-accent)' }}>REBUILD FAILED · {rebuild.error}</div>
-            )}
-            {rebuild.embedError && <div style={{ color: 'var(--kb-amber)' }}>Embedding skipped: {rebuild.embedError}</div>}
-            {rebuild.errors?.map((e) => (
-              <div key={e.path} style={{ color: 'var(--kb-text-3)' }}>
-                {e.path}: {e.message}
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
-          Rebuild index drops everything derived from Markdown and re-reads the vault; review history comes back from
-          .foundry/fsrs-state.json, and unchanged text is not re-embedded.
-        </p>
-      </Section>
-
       <Section
-        code="B"
-        title="IN-APP LLM PROVIDERS"
-        note="Any OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama, LM Studio, LiteLLM, Groq, …) or the local Claude CLI. Profiles live in .foundry/config.json; keys never do."
+        code="1"
+        title="AI MODEL"
+        note="Turns what you save into topic summaries and review questions, checks your review answers and powers Ask. Works with any OpenAI-compatible service (OpenAI, OpenRouter, Ollama, LM Studio, …) or the local Claude CLI. Keys stay in the macOS Keychain, never in your library."
         testId="settings-providers"
       >
         {info.envOverride && (
@@ -504,10 +433,12 @@ export function SettingsView() {
         )}
       </Section>
 
+      <HabitsSection />
+
       <Section
-        code="C"
-        title="MCP CONNECTIONS"
-        note="Let Claude Code, Claude Desktop or Antigravity read and write this vault through the 8 kb_* tools. Their activity appears live on the Radar."
+        code="3"
+        title="CONNECT YOUR AI ASSISTANTS (MCP)"
+        note="Optional. Lets Claude Code, Claude Desktop or Antigravity look things up in your library and save chats to it (“save this to my KB”). Their activity shows on the Progress page."
         testId="settings-mcp"
       >
         <CopyBlock label="CLAUDE CODE" hint="Run once in a terminal." text={info.mcp.claudeCode} testId="copy-claude-code" />
@@ -525,6 +456,185 @@ export function SettingsView() {
           Keys stored here are not readable by the MCP server: host AIs pass their own synthesis, or add FOUNDRY_LLM_* to the env block.
         </p>
       </Section>
+
+      <Section code="4" title="YOUR LIBRARY FILES" note="Everything is plain Markdown in a Git repository you own. The search index is rebuilt from those files whenever needed.">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="kb-mono text-sm truncate" data-testid="settings-vault-path">
+              {info.vaultDisplay}
+            </div>
+            <div className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
+              GIT: {info.git.isRepo ? `${info.git.branch ?? 'HEAD'} · ${info.git.clean ? 'clean' : `${info.git.modified.length} uncommitted`}` : 'not a repository'}
+              {info.vaultFromEnv ? ' · SET BY FOUNDRY_VAULT_PATH' : ''}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="rebuild-index"
+              disabled={rebuild === 'running'}
+              title="Drop the SQLite index and rebuild it from the Markdown files and .foundry/fsrs-state.json"
+              onClick={() => {
+                setRebuild('running');
+                void api.settings.rebuildIndex().then(async (r) => {
+                  setRebuild(r);
+                  await load();
+                  await refreshApp();
+                });
+              }}
+              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-50 flex items-center gap-2"
+              style={{ borderColor: 'var(--kb-border-strong)' }}
+            >
+              {rebuild === 'running' && <span className="kb-pulse inline-block w-1.5 h-1.5 rounded-full" style={{ background: 'var(--kb-accent)' }} />}
+              {rebuild === 'running' ? 'REBUILDING…' : 'REBUILD INDEX'}
+            </button>
+            <button type="button" onClick={revealInFinder} className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive" style={{ borderColor: 'var(--kb-border-strong)' }}>
+              {window.foundry.platform === 'darwin' ? 'REVEAL IN FINDER' : 'SHOW FOLDER'}
+            </button>
+            <button
+              type="button"
+              disabled={info.vaultFromEnv || picking}
+              title={info.vaultFromEnv ? 'Unset FOUNDRY_VAULT_PATH to choose a folder here' : 'Choose another folder; the app restarts on it'}
+              onClick={() => {
+                setPicking(true);
+                void api.settings.chooseVault().finally(() => setPicking(false));
+              }}
+              className="kb-mono text-xs px-3 py-1.5 rounded border kb-interactive disabled:opacity-40"
+              style={{ borderColor: 'var(--kb-border-strong)' }}
+            >
+              CHANGE FOLDER…
+            </button>
+          </div>
+        </div>
+        {rebuild && rebuild !== 'running' && (
+          <div className="kb-mono text-xs space-y-1" data-testid="rebuild-result">
+            {rebuild.ok ? (
+              <div style={{ color: rebuild.errors?.length ? 'var(--kb-amber)' : 'var(--kb-green)' }}>
+                ✓ RE-INDEXED {rebuild.indexed} FILES IN {rebuild.durationMs}ms
+                {rebuild.embedded !== null && rebuild.embedded !== undefined ? ` · ${rebuild.embedded} EMBEDDED` : ' · NO EMBEDDER (BM25 ONLY)'}
+                {rebuild.orphanEmbeddingsRemoved ? ` · ${rebuild.orphanEmbeddingsRemoved} STALE VECTORS PRUNED` : ''}
+                {rebuild.errors?.length ? ` · ${rebuild.errors.length} FILE ERROR${rebuild.errors.length === 1 ? '' : 'S'}` : ''}
+              </div>
+            ) : (
+              <div style={{ color: 'var(--kb-accent)' }}>REBUILD FAILED · {rebuild.error}</div>
+            )}
+            {rebuild.embedError && <div style={{ color: 'var(--kb-amber)' }}>Embedding skipped: {rebuild.embedError}</div>}
+            {rebuild.errors?.map((e) => (
+              <div key={e.path} style={{ color: 'var(--kb-text-3)' }}>
+                {e.path}: {e.message}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[11px]" style={{ color: 'var(--kb-text-3)' }}>
+          Rebuild index drops everything derived from Markdown and re-reads the vault; review history comes back from
+          .foundry/fsrs-state.json, and unchanged text is not re-embedded.
+        </p>
+      </Section>
     </div>
+  );
+}
+
+/** Reminders + global capture: the parts of the habit loop that live outside the window. */
+function HabitsSection() {
+  const [prefs, setPrefs] = useState<AppPrefs | null>(null);
+  const [shortcut, setShortcut] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void api.prefs.get().then((p) => {
+      setPrefs(p);
+      setShortcut(p.captureShortcut);
+    });
+  }, []);
+
+  const update = async (patch: Partial<Omit<AppPrefs, 'captureShortcutActive'>>): Promise<void> => {
+    try {
+      const next = await api.prefs.set(patch);
+      setPrefs(next);
+      setShortcut(next.captureShortcut);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message.replace(/^Error invoking remote method '[^']+': /, ''));
+    }
+  };
+
+  return (
+    <Section code="2" title="REMINDERS & QUICK SAVE" note="Small nudges that keep the habit going without you having to remember the app." testId="settings-habits">
+      {!prefs ? (
+        <div className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
+          Loading…
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm">Daily review reminder</div>
+              <div className="text-xs" style={{ color: 'var(--kb-text-3)' }}>
+                One quiet notification a day when cards are waiting, plus a count on the Dock icon.
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                data-testid="reminder-hour"
+                value={prefs.reminderHour}
+                disabled={!prefs.reminderEnabled}
+                onChange={(e) => void update({ reminderHour: Number(e.target.value) })}
+                className="px-2 py-1.5 rounded border kb-mono text-xs outline-none disabled:opacity-40"
+                style={inputStyle}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    after {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                data-testid="reminder-toggle"
+                onClick={() => void update({ reminderEnabled: !prefs.reminderEnabled })}
+                className="kb-mono text-xs px-3 py-1.5 rounded border font-semibold"
+                style={
+                  prefs.reminderEnabled
+                    ? { background: 'var(--kb-accent)', borderColor: 'var(--kb-accent)', color: '#09090b' }
+                    : { borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text-2)' }
+                }
+              >
+                {prefs.reminderEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--kb-border)' }}>
+            <div className="min-w-0">
+              <div className="text-sm">
+                Save from any app{' '}
+                <span className="kb-mono" style={{ color: 'var(--kb-accent)' }}>
+                  {shortcutLabel(prefs.captureShortcut)}
+                </span>
+              </div>
+              <div className="text-xs" style={{ color: prefs.captureShortcutActive ? 'var(--kb-text-3)' : 'var(--kb-amber)' }} data-testid="capture-status">
+                {prefs.captureShortcutActive
+                  ? 'Copy a link or some text anywhere, press the shortcut, and it opens here ready to save.'
+                  : 'This shortcut couldn’t be registered (another app may use it). Try a different one.'}
+              </div>
+            </div>
+            <input
+              data-testid="capture-shortcut"
+              value={shortcut}
+              onChange={(e) => setShortcut(e.target.value)}
+              onBlur={() => shortcut.trim() && shortcut !== prefs.captureShortcut && void update({ captureShortcut: shortcut.trim() })}
+              className="px-2.5 py-1.5 rounded border kb-mono text-xs outline-none w-64"
+              style={inputStyle}
+              title="Electron accelerator, e.g. CommandOrControl+Shift+S"
+            />
+          </div>
+          {error && (
+            <div className="kb-mono text-xs" style={{ color: 'var(--kb-accent)' }}>
+              {error}
+            </div>
+          )}
+        </div>
+      )}
+    </Section>
   );
 }

@@ -8,6 +8,14 @@ A local-first macOS personal knowledge base built for active learning, long-term
 - [`docs/ARCHITECTURE_PLAN.md`](docs/ARCHITECTURE_PLAN.md) — Complete system architecture, Markdown/SQLite schemas, OpenAI-compatible LLM design, MCP tool contracts, Factory UI spec, and 6-phase build plan.
 - [`docs/ui-mockup.html`](docs/ui-mockup.html) — Interactive Factory-inspired macOS UI prototype (open directly in any browser to preview).
 
+## Using Foundry (the everyday flow)
+
+Open the app → **Today** tells you what to do next: review the cards that are fading, or save what you're reading.
+**+ Save something** (⌘N, or ⌘⇧S from any app with the clipboard) takes a link, text, an AI chat or a file. It
+shows which topics the save joined and when you'll first review it. **Library** holds everything; **Explore** has
+Progress, Map, Questions and the Weekly digest. See [`docs/PRODUCT_FLOW.md`](docs/PRODUCT_FLOW.md) for the
+reasoning behind the layout.
+
 ## Handing Off to Claude Code
 
 ```bash
@@ -112,9 +120,12 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
 
 - **Vault location:** `FOUNDRY_VAULT_PATH` → `vaultPath` in the app's `settings.json` (userData) → `~/FoundryVault`.
   A brand-new vault is seeded with the sample knowledge base; an existing one is never touched.
-- **In-app LLM:** configure it in **06 / Settings** (see Phase 6 below). `FOUNDRY_LLM_*` environment variables still
+- **In-app LLM:** configure it in **Settings › AI model** (see Phase 6 below). `FOUNDRY_LLM_*` environment variables still
   work as a developer override and take precedence (Settings shows an "ENV OVERRIDE" banner). Without any provider,
   ingest captures sources only, search is BM25-only, and recall is self-graded.
+- **Naming:** the UI now uses plain names. Mastery Radar → *Progress*, Living Wiki → *Library › Topics*, Domain DAG
+  → *Map*, Daily Recall → *Review*, Open Questions → *Questions*, + INGEST → *+ Save*, Δ My Take → *My notes*. The
+  home screen is **Today**. The descriptions below use the original phase names.
 - **What works:** 01 Mastery Radar (KPIs, domain filter, decay-first / most-sourced sort, freshness tiles, live MCP
   activity), 02 Living Wiki (editable Δ My Take → Markdown + Git commit, synthesis with `[S#]` chips, nuances,
   drills, linked concepts/questions, RAW SOURCES in a sandboxed iframe), ⌘K hybrid search, + INGEST (drop / choose
@@ -145,7 +156,7 @@ pnpm --filter desktop e2e                  # build + Playwright end-to-end check
   vault with clickable `[[concept]]` and `[S#]` citations (invented citations are stripped). **Save takeaway to
   concept** archives the exchange as an immutable chat source and merges the takeaway into the concept as a new
   cited synthesis bullet (the same two-layer path as any ingest; Δ My Take is never touched).
-- **Weekly Synthesis Digest:** *WEEKLY DIGEST →* on the Radar. Generates `digests/YYYY-Www.md` (ISO week) from the
+- **Weekly Synthesis Digest:** *Explore › Weekly digest* (or *Read your weekly digest* on Today). Generates `digests/YYYY-Www.md` (ISO week) from the
   last 7 days of sources and concept changes: highlights, cross-domain connections, blind spots, one mini-project.
   Regenerating the same week replaces it. Archive + reader view.
 - **06 / Settings:**

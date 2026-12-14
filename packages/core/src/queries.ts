@@ -376,3 +376,79 @@ export async function getContextBrief(
   md.push('', '_Build on their existing mental models and Δ takes; explain new material relative to what they know._');
   return { topic, concepts, gaps, openQuestions, markdown: md.join('\n') };
 }
+
+export interface SavedSource {
+  id: string;
+  title: string;
+  sourceType: SourceType;
+  originUrl: string | null;
+  capturedAt: string;
+  whySaved: string;
+  excerpt: string;
+  /** Concepts (topics) this source feeds, most-linked first. */
+  concepts: Array<{ id: string; title: string; domain: string }>;
+}
+
+/** Everything the learner has saved, newest first — the "reading log" behind Library and Today. */
+export function listSources(db: DB, options: { limit?: number } = {}): SavedSource[] {
+  const limit = Math.max(1, Math.min(options.limit ?? 200, 1000));
+  const rows = db
+    .prepare(
+      `SELECT id, title, source_type, origin_url, captured_at, why_saved, excerpt
+         FROM sources ORDER BY captured_at DESC, id DESC LIMIT ?`
+    )
+    .all(limit) as Array<{
+    id: string;
+    title: string;
+    source_type: SourceType;
+    origin_url: string | null;
+    captured_at: string;
+    why_saved: string;
+    excerpt: string;
+  }>;
+  const linked = db.prepare(
+    `SELECT DISTINCT c.id, c.title, c.domain FROM concept_sources cs
+       JOIN concepts c ON c.id = cs.concept_id
+      WHERE cs.source_id = ? ORDER BY c.title`
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    sourceType: r.source_type,
+    originUrl: r.origin_url,
+    capturedAt: r.captured_at,
+    whySaved: r.why_saved,
+    excerpt: r.excerpt,
+    concepts: linked.all(r.id) as Array<{ id: string; title: string; domain: string }>
+  }));
+}
+
+export interface ReviewPulse {
+  /** Cards due right now. */
+  dueNow: number;
+  /** Cards reviewed since local midnight (approximated as the last 24h boundary passed in). */
+  reviewedToday: number;
+  /** Soonest future due date when nothing is due now. */
+  nextDueAt: string | null;
+  /** Cards that will come due in the next 24 hours (excluding those due now). */
+  dueNext24h: number;
+}
+
+/** Small "how is my habit doing" read for the Today screen and reminders. */
+export function reviewPulse(db: DB, now: Date = new Date(), dayStart: Date = startOfLocalDay(now)): ReviewPulse {
+  const iso = now.toISOString();
+  const n = (sql: string, ...p: unknown[]): number => (db.prepare(sql).get(...p) as { n: number }).n;
+  const next = db.prepare('SELECT MIN(due) AS due FROM drills WHERE due > ?').get(iso) as { due: string | null };
+  return {
+    dueNow: n('SELECT COUNT(*) n FROM drills WHERE due <= ?', iso),
+    reviewedToday: n('SELECT COUNT(*) n FROM drills WHERE last_review IS NOT NULL AND last_review >= ?', dayStart.toISOString()),
+    nextDueAt: next.due,
+    dueNext24h: n('SELECT COUNT(*) n FROM drills WHERE due > ? AND due <= ?', iso, new Date(now.getTime() + 86_400_000).toISOString())
+  };
+}
+
+function startOfLocalDay(d: Date): Date {
+  const s = new Date(d);
+  s.setHours(0, 0, 0, 0);
+  return s;
+}

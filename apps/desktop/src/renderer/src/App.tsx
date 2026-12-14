@@ -6,9 +6,12 @@ import { Sidebar } from './components/Sidebar';
 import { SourceViewer } from './components/SourceViewer';
 import { Titlebar } from './components/Titlebar';
 import { api } from './lib/api';
+import { markMilestone } from './lib/milestones';
 import { useApp } from './store/app';
 import { DigestView } from './views/DigestView';
 import { GraphView } from './views/GraphView';
+import { LibraryView } from './views/LibraryView';
+import { TodayView } from './views/TodayView';
 import { QuestionsView } from './views/QuestionsView';
 import { RecallView } from './views/RecallView';
 import { RadarView } from './views/RadarView';
@@ -37,9 +40,19 @@ export function App() {
     };
     const offVault = api.onVaultChanged(scheduleRefresh);
     const offActivity = api.onActivity(pushActivity);
+    // Global "save clipboard" shortcut / menu-bar item (works while another app is focused).
+    const offCapture = api.onCapture(({ text }) => {
+      const s = useApp.getState();
+      s.setAskOpen(false);
+      s.openIngest(null, text || null);
+      markMilestone('captured');
+    });
+    const offNavigate = api.onNavigate((target) => useApp.getState().setView(target));
     return () => {
       offVault();
       offActivity();
+      offCapture();
+      offNavigate();
       if (timer) clearTimeout(timer);
     };
   }, []);
@@ -54,20 +67,30 @@ export function App() {
         e.preventDefault();
         const s = useApp.getState();
         s.setAskOpen(!s.askOpen);
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        useApp.getState().openIngest();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && ['1', '2', '3'].includes(e.key)) {
+        e.preventDefault();
+        useApp.getState().setView(e.key === '1' ? 'today' : e.key === '2' ? 'recall' : 'library');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Drop an article anywhere on the window → ingest modal with the file prefilled.
+  // Drop an article file — or a link dragged from the browser — anywhere on the window → Save.
   const onDragOver = (e: React.DragEvent): void => e.preventDefault();
   const onDrop = (e: React.DragEvent): void => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (!file) return;
-    const p = api.pathForFile(file);
-    if (INGESTIBLE.test(p)) useApp.getState().openIngest(p);
+    if (file) {
+      const p = api.pathForFile(file);
+      if (INGESTIBLE.test(p)) useApp.getState().openIngest(p);
+      return;
+    }
+    const text = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')).trim();
+    if (text) useApp.getState().openIngest(null, text);
   };
 
   return (
@@ -81,6 +104,8 @@ export function App() {
               Could not load the vault index: {loadError}
             </div>
           )}
+          {view === 'today' && <TodayView />}
+          {view === 'library' && <LibraryView />}
           {view === 'radar' && <RadarView />}
           {view === 'wiki' && <WikiView />}
           {view === 'graph' && <GraphView />}

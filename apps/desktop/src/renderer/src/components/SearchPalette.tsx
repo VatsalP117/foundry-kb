@@ -14,6 +14,7 @@ export function SearchPalette() {
   const viewSource = useApp((s) => s.viewSource);
   const setView = useApp((s) => s.setView);
   const concepts = useApp((s) => s.concepts);
+  const askAbout = useApp((s) => s.askAbout);
 
   const [query, setQuery] = useState('');
   const [response, setResponse] = useState<SearchResponse | null>(null);
@@ -98,7 +99,9 @@ export function SearchPalette() {
               setCursor((c) => Math.max(c - 1, 0));
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              pick(hits[cursor]);
+              // ⌘↵ (or ↵ with nothing found) hands the query to Ask.
+              if (query.trim() && (e.metaKey || e.ctrlKey || hits.length === 0)) askAbout(query.trim());
+              else pick(hits[cursor]);
             }
           }}
           placeholder="Search concepts, your takes, raw HTML sources, or open questions..."
@@ -127,6 +130,25 @@ export function SearchPalette() {
             {error}
           </div>
         )}
+        {query.trim() && (
+          <button
+            type="button"
+            data-testid="search-ask"
+            onClick={() => askAbout(query.trim())}
+            className="w-full text-left px-3 py-2.5 rounded-lg border flex items-center justify-between gap-3 kb-interactive"
+            style={{ background: 'var(--kb-accent-soft)', borderColor: 'var(--kb-accent-border)' }}
+          >
+            <span className="text-sm truncate">
+              <span className="kb-mono text-xs mr-2" style={{ color: 'var(--kb-accent)' }}>
+                ASK
+              </span>
+              “{query.trim()}”
+            </span>
+            <span className="kb-mono text-xs shrink-0" style={{ color: 'var(--kb-text-3)' }}>
+              {window.foundry.platform === 'darwin' ? '⌘↵' : 'Ctrl ↵'}
+            </span>
+          </button>
+        )}
         {!response && hits.length > 0 && (
           <div className="px-2 pt-1 pb-1 kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
             RECENTLY UPDATED
@@ -134,7 +156,7 @@ export function SearchPalette() {
         )}
         {hits.length === 0 && !error ? (
           <div className="p-6 text-center kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-            No matching concepts or sources.
+            Nothing matches yet — try asking instead.
           </div>
         ) : (
           hits.map((hit, i) => (
@@ -171,7 +193,7 @@ export function SearchPalette() {
         className="px-4 py-2 border-t kb-mono text-xs flex items-center justify-between"
         style={{ background: 'var(--kb-surface)', borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}
       >
-        <span>↑↓ navigate · ↵ open · esc close</span>
+        <span>↑↓ navigate · ↵ open · ⌘↵ ask · esc close</span>
         <span>{response?.warning ? 'embedder offline → BM25 fallback' : 'RRF k=60'}</span>
       </div>
     </Modal>

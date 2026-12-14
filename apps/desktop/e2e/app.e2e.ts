@@ -66,12 +66,27 @@ try {
   page.on('pageerror', (err) => consoleErrors.push(err.message));
   await page.setViewportSize({ width: 1440, height: 900 }).catch(() => undefined);
 
-  await step('boots, seeds a fresh vault and renders the Mastery Radar', async () => {
-    await page.waitForSelector('[data-testid="radar-view"] [data-concept-tile]', { timeout: 30_000 });
-    assert.equal(await page.locator('[data-concept-tile]').count(), 10);
+  await step('boots into Today: one next step, quick capture, getting-started checklist', async () => {
+    await page.waitForSelector('[data-testid="today-view"] [data-testid="today-next"]', { timeout: 30_000 });
     // First launch follows the OS colour scheme; pin dark (the mockup default) for the screenshots.
     if ((await page.getAttribute('[data-testid="app-shell"]', 'data-theme')) !== 'dark') await page.click('[data-testid="theme-toggle"]');
     await page.waitForSelector('[data-testid="app-shell"][data-theme="dark"]');
+    // The seeded vault has overdue cards: the one primary action is "start review".
+    await page.waitForSelector('[data-testid="today-next"][data-state="review"]', { timeout: 10_000 });
+    assert.match(await page.locator('[data-testid="today-next"]').innerText(), /cards? ready to review/);
+    assert.ok(Number(await page.locator('[data-nav-badge="recall"]').innerText()) >= 3, 'Review badge shows due count');
+    assert.match(await page.locator('[data-testid="how-it-works"]').innerText(), /Save[\s\S]*topics[\s\S]*reviews/);
+    assert.equal(await page.locator('[data-testid="getting-started"] [data-done="1"]').count(), 0);
+    assert.ok((await page.locator('[data-testid="today-recent"] [data-recent-source]').count()) > 0, 'recently saved list');
+    // Only three primary destinations + an Explore group.
+    for (const id of ['today', 'recall', 'library', 'radar', 'graph', 'questions', 'digests', 'settings']) assert.equal(await page.locator(`[data-nav="${id}"]`).count(), 1, id);
+    await page.screenshot({ path: path.join(shotsDir, 'today-dark.png') });
+  });
+
+  await step('Explore › Progress renders the memory heatmap (decay first)', async () => {
+    await page.click('[data-nav="radar"]');
+    await page.waitForSelector('[data-testid="radar-view"] [data-concept-tile]', { timeout: 10_000 });
+    assert.equal(await page.locator('[data-concept-tile]').count(), 10);
     assert.equal(
       await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-shell"]')!).backgroundColor),
       'rgb(8, 8, 10)'
@@ -91,7 +106,7 @@ try {
   });
 
 
-  await step('06 Settings: add an OpenAI-compatible provider, fetch models, test, save (key never in vault)', async () => {
+  await step('Settings: add an OpenAI-compatible provider, fetch models, test, save (key never in vault)', async () => {
     await page.click('[data-nav="settings"]');
     await page.waitForSelector('[data-testid="settings-providers"]');
     assert.equal(await page.locator('[data-testid="env-override"]').count(), 0);
@@ -124,12 +139,12 @@ try {
       assert.doesNotMatch(stored, /sk-e2e-secret-value/);
       assert.match(await row.innerText(), /KEY STORED/);
     }
-    await page.waitForFunction(() => document.body.innerText.includes('MOCK-CHAT'), undefined, { timeout: 5_000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="ai-connections"]')?.textContent?.includes('mock-chat'), undefined, { timeout: 5_000 });
     secretsNote = secrets.available ? `secrets: ${secrets.backend}` : 'secrets: unavailable here (key step skipped)';
   });
 
   let conceptId = '';
-  await step('+ INGEST runs the real pipeline on an .html article with live trace', async () => {
+  await step('+ SAVE: one box, plain-language summary of topics + review questions, details on demand', async () => {
     // Stub the native file dialog (the drop zone uses the same file-path code path).
     await app!.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
@@ -138,12 +153,19 @@ try {
     await page.click('text=CHOOSE FILE…');
     await page.waitForSelector('[data-testid="ingest-file"]');
     await page.fill('[data-testid="ingest-take"]', 'Bloom filters only save point lookups, never range scans.');
+    assert.equal(await page.locator('[data-testid="ingest-kind"]').innerText(), 'FILE');
     await page.click('[data-testid="ingest-run"]');
     await page.waitForSelector('[data-testid="ingest-result"]', { timeout: 30_000 });
+    const summary = await page.locator('[data-testid="ingest-result"]').innerText();
+    assert.match(summary, /Saved/);
+    assert.match(summary, /Added to/);
+    assert.match(await page.locator('[data-testid="ingest-drills"]').innerText(), /review questions? created[\s\S]*first review/);
+    // The raw pipeline log is still there for those who want it.
+    assert.equal(await page.locator('[data-testid="ingest-trace"]').count(), 0);
+    await page.click('[data-testid="ingest-details-toggle"]');
     const trace = await page.locator('[data-testid="ingest-trace"]').innerText();
     for (const s of ['[extract]', '[snapshot]', '[plan]', '[write]', '[commit]']) assert.ok(trace.includes(s), `trace has ${s}:\n${trace}`);
-    assert.match(trace, /INGESTED/);
-    await page.screenshot({ path: path.join(shotsDir, 'phase4-ingest.png') });
+    await page.screenshot({ path: path.join(shotsDir, 'save-summary.png') });
     const chip = page.locator('[data-result-concept]').first();
     conceptId = (await chip.getAttribute('data-result-concept')) ?? '';
     assert.ok(conceptId, 'result links a concept');
@@ -151,7 +173,40 @@ try {
     await page.waitForSelector('[data-testid="wiki-view"] [data-testid="synthesis"]');
   });
 
-  await step('Living Wiki: Δ edit saves to Markdown and auto-commits to Git', async () => {
+  await step('Today quick capture: paste text, save, checklist ticks itself off', async () => {
+    await page.click('[data-nav="today"]');
+    await page.waitForSelector('[data-testid="getting-started"] [data-step="saved"][data-done="1"]', { timeout: 5_000 });
+    await page.fill(
+      '[data-testid="quick-capture-input"]',
+      'Notes on Bloom filters in LSM trees.\nA Bloom filter per SSTable lets point lookups skip files that cannot contain the key.\nThey do nothing for range scans.'
+    );
+    await page.fill('[data-testid="quick-capture-why"]', 'Range scans were my blind spot.');
+    await page.click('[data-testid="quick-capture-save"]');
+    await page.waitForSelector('[data-testid="quick-capture"] [data-testid="ingest-result"]', { timeout: 30_000 });
+    assert.match(await page.locator('[data-testid="quick-capture"]').innerText(), /Saved/);
+    await page.click('[data-testid="save-another"]');
+    await page.waitForSelector('[data-testid="quick-capture-input"]');
+  });
+
+  await step('Library: topics and everything saved, filterable', async () => {
+    await page.click('[data-nav="library"]');
+    await page.waitForSelector('[data-testid="library-view"] [data-library-topic]');
+    assert.ok((await page.locator('[data-library-topic]').count()) >= 10);
+    await page.screenshot({ path: path.join(shotsDir, 'library-topics.png') });
+    await page.click('[data-library-tab="saved"]');
+    await page.waitForSelector('[data-library-source]');
+    const savedText = await page.locator('[data-testid="library-view"]').innerText();
+    assert.match(savedText, /Bloom filters only save point lookups/, 'why-saved shown');
+    await page.fill('[data-testid="library-filter"]', 'zzz-nothing');
+    await page.waitForSelector('text=Nothing matches this filter.');
+    await page.fill('[data-testid="library-filter"]', '');
+    await page.click('[data-library-tab="topics"]');
+    await page.click(`[data-library-topic="${conceptId}"]`);
+    await page.waitForSelector('[data-testid="wiki-view"] [data-testid="synthesis"]');
+    assert.equal(await page.getAttribute('[data-nav="library"]', 'aria-selected'), 'true');
+  });
+
+  await step('Topic page: "my notes" edit saves to Markdown and auto-commits to Git', async () => {
     const editor = page.locator('[data-testid="delta-editor"]');
     await editor.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
@@ -163,6 +218,11 @@ try {
     const log = execFileSync('git', ['-C', vaultPath, 'log', '-1', '--pretty=%s'], { encoding: 'utf8' });
     assert.match(log, new RegExp(`take: ${conceptId}`));
     await page.screenshot({ path: path.join(shotsDir, 'phase4-wiki.png') });
+    await page.click('[data-nav="today"]');
+    await page.waitForSelector('[data-testid="getting-started"] [data-step="noted"][data-done="1"]', { timeout: 5_000 });
+    await page.click('[data-nav="library"]');
+    await page.click(`[data-library-topic="${conceptId}"]`);
+    await page.waitForSelector('[data-testid="wiki-view"] [data-testid="synthesis"]');
   });
 
   await step('RAW SOURCES renders the snapshot in <iframe sandbox=""> with scripts stripped', async () => {
@@ -188,6 +248,7 @@ try {
     const hit = page.locator(`[data-search-hit="${conceptId}"]`);
     await hit.waitFor({ timeout: 10_000 });
     assert.match(await page.locator('[data-testid="search-results"]').innerText(), /Zebracorn/i);
+    assert.match(await page.locator('[data-testid="search-ask"]').innerText(), /ASK[\s\S]*zebracorn/);
     await page.screenshot({ path: path.join(shotsDir, 'phase4-search.png') });
     await page.keyboard.press('Escape');
   });
@@ -215,7 +276,7 @@ try {
     await page.click('[data-testid="theme-toggle"]');
   });
 
-  await step('03 DAG: deterministic layered graph, bridges, domain focus, inspector', async () => {
+  await step('Explore › Map: deterministic layered graph, bridges, domain focus, inspector', async () => {
     await page.click('[data-nav="graph"]');
     await page.waitForSelector('[data-testid="dag-svg"] [data-graph-node]', { timeout: 10_000 });
     const nodes = await page.locator('[data-graph-node]').count();
@@ -230,7 +291,7 @@ try {
     await page.click('[data-graph-domain="ALL"]');
   });
 
-  await step('04 Daily Recall: full drill end-to-end updates FSRS state, JSON and Radar', async () => {
+  await step('Review: full session updates FSRS state, JSON, Progress and Today', async () => {
     const statePath = path.join(vaultPath, '.foundry/fsrs-state.json');
     const before = JSON.parse(readFileSync(statePath, 'utf8')) as { drills: Record<string, { due: string; stability: number }> };
     await page.click('[data-nav="recall"]');
@@ -257,6 +318,7 @@ try {
       await page.click('[data-testid="recall-next"]');
     }
     await page.waitForSelector('[data-testid="recall-done"]:has-text("Complete")', { timeout: 10_000 });
+    await page.screenshot({ path: path.join(shotsDir, 'review-done.png') });
     const after = JSON.parse(readFileSync(statePath, 'utf8')) as { drills: Record<string, { due: string; stability: number }> };
     const lsm = after.drills['drill-lsm-bloom']!;
     assert.ok(new Date(lsm.due) > new Date(), 'drill rescheduled into the future');
@@ -269,9 +331,14 @@ try {
     // The radar refreshes on the vault:changed event (debounced): wait for it, don't race it.
     await page.waitForSelector('[data-concept-tile="lsm-vs-btree"]:has-text("FRESH")', { timeout: 10_000 });
     assert.doesNotMatch(await page.locator('[data-concept-tile="lsm-vs-btree"]').innerText(), /DECAYING/);
+    // Today flips from "review" to "done for today"; the checklist ticks the review step.
+    await page.click('[data-nav="today"]');
+    await page.waitForSelector('[data-testid="today-next"][data-state="clear"]:has-text("Done for today")', { timeout: 10_000 });
+    await page.waitForSelector('[data-testid="getting-started"] [data-step="reviewed"][data-done="1"]');
+    await page.screenshot({ path: path.join(shotsDir, 'today-done.png') });
   });
 
-  await step('05 Open Questions: create, LLM re-synthesis, auto-linked evidence', async () => {
+  await step('Explore › Questions: create, LLM re-synthesis, auto-linked evidence', async () => {
     await page.click('[data-nav="questions"]');
     await page.waitForSelector('[data-testid="questions-view"] [data-question]');
     await page.click('[data-testid="new-question-toggle"]');
@@ -291,7 +358,17 @@ try {
     await page.screenshot({ path: path.join(shotsDir, 'phase5-questions.png') });
   });
 
-  await step('⌘J Ask My Vault: streamed grounded answer, citations, save takeaway', async () => {
+  await step('⌘K → Ask hands the query to the Ask drawer and answers it', async () => {
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K');
+    await page.fill('[data-testid="search-input"]', 'Why do range scans not benefit from Bloom filters?');
+    await page.click('[data-testid="search-ask"]');
+    await page.waitForSelector('[data-testid="ask-drawer"]');
+    await page.locator('[data-testid="ask-answer"] [data-testid="ask-save"]').first().waitFor({ timeout: 15_000 });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-testid="ask-drawer"]', { state: 'detached' });
+  });
+
+  await step('⌘J Ask: streamed grounded answer, citations, save takeaway', async () => {
     await page.click('[data-nav="radar"]');
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+j' : 'Control+j');
     await page.waitForSelector('[data-testid="ask-drawer"]');
@@ -313,9 +390,9 @@ try {
     await page.waitForSelector('[data-testid="ask-drawer"]', { state: 'detached' });
   });
 
-  await step('Weekly Synthesis Digest: generate → digests/YYYY-Www.md → reader', async () => {
-    await page.click('[data-nav="radar"]');
-    await page.click('[data-testid="open-digest"]');
+  await step('Weekly digest (from Today): generate → digests/YYYY-Www.md → reader', async () => {
+    await page.click('[data-nav="today"]');
+    await page.click('[data-testid="today-digest"]');
     await page.waitForSelector('[data-testid="digest-view"]');
     await page.click('[data-testid="digest-generate"]');
     await page.waitForSelector('[data-testid="digest-reader"] h2', { timeout: 15_000 });
@@ -327,7 +404,32 @@ try {
     await page.screenshot({ path: path.join(shotsDir, 'phase6-digest.png') });
   });
 
-  await step('06 Settings: MCP snippets copy a working launch command', async () => {
+  await step('Global capture shortcut opens Save prefilled with the clipboard; reminder prefs persist', async () => {
+    await app!.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]!.webContents.send('capture:clipboard', { text: 'https://example.com/an-article-i-was-reading' });
+    });
+    await page.waitForSelector('[data-testid="ingest-modal"] [data-testid="ingest-kind"]:has-text("LINK")', { timeout: 5_000 });
+    assert.equal(await page.locator('[data-testid="ingest-text"]').inputValue(), 'https://example.com/an-article-i-was-reading');
+    await page.screenshot({ path: path.join(shotsDir, 'save-modal.png') });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-testid="ingest-modal"]', { state: 'detached' });
+
+    await page.click('[data-nav="settings"]');
+    await page.waitForSelector('[data-testid="settings-habits"] [data-testid="reminder-toggle"]:has-text("ON")');
+    await page.click('[data-testid="reminder-toggle"]');
+    await page.waitForSelector('[data-testid="reminder-toggle"]:has-text("OFF")');
+    const stored = JSON.parse(readFileSync(path.join(userData, 'settings.json'), 'utf8')) as { prefs?: { reminderEnabled?: boolean } };
+    assert.equal(stored.prefs?.reminderEnabled, false);
+    await page.click('[data-testid="reminder-toggle"]');
+    await page.waitForSelector('[data-testid="reminder-toggle"]:has-text("ON")');
+    // Nav: ⌘1/⌘2/⌘3 jump between the three core places.
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+3' : 'Control+3');
+    await page.waitForSelector('[data-testid="library-view"]');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+1' : 'Control+1');
+    await page.waitForSelector('[data-testid="today-view"]');
+  });
+
+  await step('Settings: MCP snippets copy a working launch command', async () => {
     await page.click('[data-nav="settings"]');
     await page.waitForSelector('[data-testid="settings-mcp"]');
     await page.click('[data-testid="copy-claude-desktop"]');
@@ -342,7 +444,7 @@ try {
     await page.screenshot({ path: path.join(shotsDir, 'phase6-settings.png') });
   });
 
-  await step('06 Settings: Rebuild index restores a damaged SQLite index from the vault', async () => {
+  await step('Settings: Rebuild index restores a damaged SQLite index from the vault', async () => {
     const db = new Database(path.join(vaultPath, '.foundry/index.sqlite'));
     db.prepare("UPDATE concepts SET title = 'CORRUPTED' WHERE id = 'wal-durability'").run();
     const due = (db.prepare("SELECT due FROM drills WHERE id = 'drill-lsm-bloom'").get() as { due: string }).due;

@@ -46,9 +46,12 @@ export function RadarView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-            01 // MASTERY RADAR
+            EXPLORE // PROGRESS
           </div>
-          <h1 className="text-xl font-semibold tracking-tight mt-1">Knowledge Heatmap &amp; Memory Freshness</h1>
+          <h1 className="text-xl font-semibold tracking-tight mt-1">How well you remember each topic</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+            Fading topics come first. A short review brings them back to fresh.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -69,21 +72,21 @@ export function RadarView() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="LIVING CONCEPTS" value={String(radar?.totalConcepts ?? '—')} note={`${radar?.totalSources ?? 0} sources merged`} testId="kpi-concepts" />
+        <Kpi label="TOPICS" value={String(radar?.totalConcepts ?? '—')} note={`from ${radar?.totalSources ?? 0} saves`} testId="kpi-concepts" />
         <Kpi
-          label="DUE FOR FEYNMAN"
+          label="TO REVIEW"
           value={String(radar?.dueNow ?? 0)}
           note={radar?.dueNow ? `~${Math.max(1, radar.dueNow)} min →` : 'all clear'}
           accent
           onClick={() => setView('recall')}
         />
         <Kpi
-          label="AVG RETENTION"
+          label="REMEMBERED (AVG)"
           value={radar?.avgRetention == null ? '—' : `${radar.avgRetention}%`}
-          note="FSRS tracked"
+          note="estimated now"
           color="var(--kb-green)"
         />
-        <Kpi label="MCP RESURFACING" value={String(info?.mcpCalls7d ?? 0)} note="AI hits / 7d" />
+        <Kpi label="USED BY YOUR AI" value={String(info?.mcpCalls7d ?? 0)} note="lookups / 7d" />
       </div>
 
       <div className="flex items-center gap-2 overflow-x-auto pb-1 kb-scroll">
@@ -110,7 +113,7 @@ export function RadarView() {
 
       {list.length === 0 ? (
         <div className="kb-card rounded-lg p-8 text-center kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-          No concepts yet. Press + INGEST or drop an .html article anywhere on the window.
+          No topics yet. Press + SAVE or drop an article anywhere on the window.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -178,7 +181,7 @@ export function RadarView() {
               className={`w-2 h-2 rounded-full ${info?.mcpLive ? 'kb-pulse' : ''}`}
               style={{ background: info?.mcpLive ? 'var(--kb-green)' : 'var(--kb-text-3)' }}
             />
-            <span className="kb-mono text-xs uppercase tracking-wider font-semibold">RECENT CROSS-AI MCP ACTIVITY</span>
+            <span className="kb-mono text-xs uppercase tracking-wider font-semibold">WHEN YOUR AI ASSISTANTS USED YOUR LIBRARY (MCP)</span>
           </div>
           <span className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
             stdio MCP bridge
@@ -186,7 +189,7 @@ export function RadarView() {
         </div>
         {activity.length === 0 ? (
           <div className="kb-mono text-xs py-2" style={{ color: 'var(--kb-text-3)' }}>
-            No MCP calls yet. Connect Claude Code or another MCP client (see README › MCP server).
+            Nothing yet. Connect Claude, Claude Code or another MCP client in Settings and it can look things up in your library.
           </div>
         ) : (
           <div>

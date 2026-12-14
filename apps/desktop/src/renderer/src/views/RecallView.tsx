@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FeynmanGrade, RecallCard, RecallRating, RecallReviewResult } from '../../../shared/api';
 import { api } from '../lib/api';
+import { minutesFor, whenLabel } from '../lib/format';
+import { markMilestone } from '../lib/milestones';
 import { useApp } from '../store/app';
 
 const RATINGS: Array<{ id: RecallRating; label: string; color: string }> = [
@@ -14,7 +16,10 @@ const fmtDays = (d: number): string => (d < 1 ? `${Math.max(1, Math.round(d * 24
 
 type Phase = 'answer' | 'grading' | 'graded' | 'reviewed';
 
-/** 04 // FSRS + FEYNMAN DAILY RECALL */
+/** Short sessions build the habit; the rest waits for "keep going". */
+const SESSION_SIZE = 10;
+
+/** Review — FSRS-scheduled, Feynman-style: explain it from memory, get graded, rescheduled. */
 export function RecallView() {
   const recallDrillIds = useApp((s) => s.recallDrillIds);
   const setView = useApp((s) => s.setView);
@@ -32,6 +37,7 @@ export function RecallView() {
   const [review, setReview] = useState<RecallReviewResult | null>(null);
   const [results, setResults] = useState<RecallReviewResult[]>([]);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<RecallCard[]>([]);
   const runId = useRef('');
 
   // Snapshot the queue when the session starts; reviewed cards leave the due
@@ -45,7 +51,11 @@ export function RecallView() {
     const load = recallDrillIds
       ? Promise.all(recallDrillIds.map((id) => api.recall.card(id))).then((cards) => cards.filter((c): c is RecallCard => c !== null))
       : api.recall.queue();
-    void load.then((cards) => alive && setQueue(cards));
+    void load.then((cards) => {
+      if (!alive) return;
+      setQueue(cards.slice(0, SESSION_SIZE));
+      setWaiting(cards.slice(SESSION_SIZE));
+    });
     return () => {
       alive = false;
     };
@@ -95,6 +105,7 @@ export function RecallView() {
       setReview(r);
       setResults((rs) => [...rs, r]);
       setPhase('reviewed');
+      markMilestone('reviewed');
     } finally {
       setBusy(false);
     }
@@ -109,13 +120,17 @@ export function RecallView() {
     <div className="flex items-end justify-between gap-3">
       <div>
         <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-          04 // FSRS + FEYNMAN DAILY RECALL
+          REVIEW
         </div>
-        <h1 className="text-xl font-semibold tracking-tight mt-1">Explain From Memory — No Trivia</h1>
+        <h1 className="text-xl font-semibold tracking-tight mt-1">Explain it from memory</h1>
+        <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+          Recalling something just as you’re about to forget it is what makes it last. Rough answers are fine.
+        </p>
       </div>
       {queue && card && (
         <span className="kb-mono text-xs px-2.5 py-1 rounded border" style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-2)' }} data-testid="recall-counter">
           CARD {index + 1} / {queue.length}
+          {waiting.length > 0 ? ` · +${waiting.length} LATER` : ''}
         </span>
       )}
     </div>
@@ -133,8 +148,8 @@ export function RecallView() {
   }
 
   if (!card) {
-    const avgBefore = results.length ? results.reduce((s, r) => s + r.stabilityBefore, 0) / results.length : 0;
-    const avgAfter = results.length ? results.reduce((s, r) => s + r.stabilityAfter, 0) / results.length : 0;
+    const kept = results.filter((r) => r.rating !== 'again').length;
+    const nextDue = results.map((r) => r.nextDue).sort()[0] ?? null;
     return (
       <div className="max-w-2xl mx-auto py-12 text-center space-y-4" data-testid="recall-view">
         <div
@@ -144,21 +159,45 @@ export function RecallView() {
           ✓
         </div>
         <h1 className="text-xl font-semibold" data-testid="recall-done">
-          {results.length ? 'Daily Recall Complete' : 'Nothing Due Right Now'}
+          {results.length ? 'Review Complete' : 'Nothing to review right now'}
         </h1>
         <p className="text-sm" style={{ color: 'var(--kb-text-2)' }}>
           {results.length
-            ? `${results.length} card${results.length === 1 ? '' : 's'} re-tested and rescheduled with FSRS. Average stability ${avgBefore.toFixed(1)}d → ${avgAfter.toFixed(1)}d.`
-            : 'Every drill is inside its review interval. Come back when the Radar shows decaying concepts.'}
+            ? `You recalled ${kept} of ${results.length} card${results.length === 1 ? '' : 's'}. Each one is now scheduled just before you’d forget it${nextDue ? ` — the next comes back ${whenLabel(nextDue)}` : ''}.`
+            : 'Everything is still fresh. New review questions appear as you save things, and old ones come back just before you’d forget them.'}
         </p>
+        {results.length > 0 && (
+          <p className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }} data-testid="recall-stability">
+            MEMORY STRENGTH {(results.reduce((s, r) => s + r.stabilityBefore, 0) / results.length).toFixed(1)}d →{' '}
+            <span style={{ color: 'var(--kb-green)' }}>{(results.reduce((s, r) => s + r.stabilityAfter, 0) / results.length).toFixed(1)}d</span>
+          </p>
+        )}
         <div className="flex justify-center gap-3 pt-2">
+          {waiting.length > 0 && (
+            <button
+              type="button"
+              data-testid="recall-keep-going"
+              onClick={() => {
+                setQueue(waiting.slice(0, SESSION_SIZE));
+                setWaiting(waiting.slice(SESSION_SIZE));
+                setIndex(0);
+                setResults([]);
+                resetCard();
+              }}
+              className="px-4 py-2 rounded-md border kb-mono text-xs kb-interactive"
+              style={{ borderColor: 'var(--kb-border-strong)' }}
+            >
+              KEEP GOING · {Math.min(waiting.length, SESSION_SIZE)} MORE (~{minutesFor(Math.min(waiting.length, SESSION_SIZE))} MIN)
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setView('radar')}
+            data-testid="recall-back"
+            onClick={() => setView('today')}
             className="px-4 py-2 rounded-md kb-mono text-xs font-semibold"
             style={{ background: 'var(--kb-accent)', color: '#09090b' }}
           >
-            BACK TO RADAR
+            BACK TO TODAY
           </button>
         </div>
       </div>
@@ -180,13 +219,13 @@ export function RecallView() {
             </button>
           </div>
           <span className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-            {card.isNew ? 'NEW CARD' : `Recall: ${card.retention}% · Stability: ${card.stabilityDays}d · Interval: ${card.intervalDays}d`}
+            {card.isNew ? 'FIRST TIME' : `${card.retention}% likely to remember · last gap ${card.intervalDays}d`}
           </span>
         </div>
 
         <div className="space-y-2">
           <div className="kb-mono text-xs uppercase" style={{ color: 'var(--kb-text-3)' }}>
-            CONCEPTUAL PROMPT
+            QUESTION
           </div>
           <p className="text-base font-medium leading-relaxed" data-testid="recall-prompt">
             {card.prompt}
@@ -196,10 +235,10 @@ export function RecallView() {
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <label htmlFor="recallTextarea" className="kb-mono text-xs uppercase" style={{ color: 'var(--kb-text-3)' }}>
-              YOUR 2-SENTENCE EXPLANATION
+              YOUR ANSWER · A COUPLE OF SENTENCES
             </label>
             <button type="button" onClick={() => setShowRubric((v) => !v)} className="kb-mono text-xs underline" style={{ color: 'var(--kb-accent)' }}>
-              {showRubric ? 'Hide rubric' : 'Show rubric'}
+              {showRubric ? 'Hide key points' : 'Show key points'}
             </button>
           </div>
           <textarea
@@ -215,7 +254,7 @@ export function RecallView() {
                 void evaluate();
               }
             }}
-            placeholder="Type your rough explanation from memory — the in-app LLM grades conceptual understanding, not exact wording..."
+            placeholder="Explain it in your own words, without looking. The AI checks your understanding, not exact wording…"
             className="w-full rounded-lg border p-3 text-sm outline-none resize-none"
             style={{ background: 'var(--kb-bg)', borderColor: 'var(--kb-border-strong)', color: 'var(--kb-text)' }}
           />
@@ -231,7 +270,7 @@ export function RecallView() {
         {phase === 'answer' && (
           <div className="flex items-center justify-between gap-3">
             <span className="kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-              {llm ? `Graded via in-app LLM · ${llm} · ⌘↵` : 'No in-app LLM · self-grade against the rubric'}
+              {llm ? `Checked by ${llm} · ⌘↵` : 'No AI model · compare with the key points yourself'}
             </span>
             <div className="flex gap-2">
               {!llm && (
@@ -244,7 +283,7 @@ export function RecallView() {
                   className="px-4 py-2 rounded-md border kb-mono text-xs kb-interactive"
                   style={{ borderColor: 'var(--kb-border-strong)' }}
                 >
-                  SELF-GRADE →
+                  CHECK MYSELF →
                 </button>
               )}
               {llm && (
@@ -256,7 +295,7 @@ export function RecallView() {
                   className="px-4 py-2 rounded-md kb-mono text-xs font-semibold disabled:opacity-40"
                   style={{ background: 'var(--kb-accent)', color: '#09090b' }}
                 >
-                  EVALUATE EXPLANATION →
+                  CHECK MY ANSWER →
                 </button>
               )}
             </div>
@@ -294,7 +333,7 @@ export function RecallView() {
                 </div>
                 <div className="rounded-lg p-3.5 border space-y-2" style={{ background: 'var(--kb-accent-soft)', borderColor: 'var(--kb-accent-border)' }}>
                   <div className="kb-mono text-xs font-semibold" style={{ color: 'var(--kb-accent)' }}>
-                    △ SHARPENER / EDGE CASE
+                    △ WORTH ADDING
                   </div>
                   <ul className="space-y-1 text-xs">
                     {grade.missed.length ? grade.missed.map((m, i) => <li key={i}>• {m}</li>) : <li style={{ color: 'var(--kb-text-3)' }}>Nothing missed.</li>}
@@ -319,7 +358,7 @@ export function RecallView() {
                       SUGGESTED: <span style={{ color: 'var(--kb-text)' }}>{grade.suggestedRating.toUpperCase()}</span> · OVERRIDE IF YOU DISAGREE
                     </>
                   ) : (
-                    'HOW WELL DID YOU RECALL IT?'
+                    'HOW WELL DID YOU REMEMBER IT?'
                   )}
                 </div>
                 <div className="grid grid-cols-4 gap-2">
@@ -353,9 +392,9 @@ export function RecallView() {
             {phase === 'reviewed' && review && (
               <div className="kb-card-2 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="recall-scheduled">
                 <div className="kb-mono text-xs">
-                  <span style={{ color: 'var(--kb-text-3)' }}>FSRS SCHEDULE UPDATED:</span>
+                  <span style={{ color: 'var(--kb-text-3)' }}>FSRS SCHEDULE UPDATED · NEXT REVIEW IN</span>
                   <span className="ml-2 font-semibold" style={{ color: 'var(--kb-green)' }}>
-                    {review.intervalBefore}d → {fmtDays(review.intervalAfter)}
+                    {fmtDays(review.intervalAfter)}
                   </span>
                   <span className="ml-3" style={{ color: 'var(--kb-text-3)' }}>
                     STABILITY {review.stabilityBefore}d → {review.stabilityAfter}d
@@ -368,7 +407,7 @@ export function RecallView() {
                   className="px-4 py-1.5 rounded kb-mono text-xs font-semibold"
                   style={{ background: 'var(--kb-accent)', color: '#09090b' }}
                 >
-                  {index + 1 < queue.length ? 'NEXT DUE CARD →' : 'FINISH SESSION ✓'}
+                  {index + 1 < queue.length ? 'NEXT CARD →' : 'FINISH ✓'}
                 </button>
               </div>
             )}

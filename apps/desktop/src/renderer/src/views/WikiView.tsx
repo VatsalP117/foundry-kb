@@ -4,6 +4,7 @@ import { RawSourceFrame } from '../components/RawSourceFrame';
 import { api } from '../lib/api';
 import { capitalize, KIND_LABEL, MATURITY_STAGES, shortDate, SOURCE_TYPE_LABEL, statusMeta } from '../lib/format';
 import { renderInline } from '../lib/inline';
+import { markMilestone } from '../lib/milestones';
 import { useApp } from '../store/app';
 
 export function WikiView() {
@@ -15,6 +16,7 @@ export function WikiView() {
   const revision = useApp((s) => s.revision);
   const setView = useApp((s) => s.setView);
   const startDrill = useApp((s) => s.startDrill);
+  const openLibrary = useApp((s) => s.openLibrary);
 
   const [detail, setDetail] = useState<ConceptDetail | null | undefined>(undefined);
   const [openSource, setOpenSource] = useState<string | null>(null);
@@ -61,13 +63,19 @@ export function WikiView() {
     <div className="max-w-6xl mx-auto grid grid-cols-1 xl:grid-cols-12 gap-5" data-testid="wiki-view">
       {/* Concept index */}
       <div className="xl:col-span-3 space-y-2">
-        <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-          02 // LIVING WIKI
-        </div>
+        <button
+          type="button"
+          data-testid="wiki-back"
+          onClick={() => openLibrary('topics')}
+          className="kb-mono text-xs uppercase tracking-widest hover:underline"
+          style={{ color: 'var(--kb-accent)' }}
+        >
+          ← LIBRARY / TOPICS
+        </button>
         <div className="kb-card rounded-lg p-2 space-y-1 max-h-[640px] overflow-y-auto kb-scroll">
           {concepts.length === 0 && (
             <div className="kb-mono text-xs p-2" style={{ color: 'var(--kb-text-3)' }}>
-              No concepts yet.
+              No topics yet.
             </div>
           )}
           {concepts.map((item) => {
@@ -106,7 +114,7 @@ export function WikiView() {
           </div>
         ) : !c || !summary || !m ? (
           <div className="kb-card rounded-lg p-5 kb-mono text-xs" style={{ color: 'var(--kb-text-3)' }}>
-            Select a concept.
+            Pick a topic.
           </div>
         ) : (
           <div className="kb-card rounded-lg p-5 space-y-5">
@@ -136,7 +144,7 @@ export function WikiView() {
                       color: wikiTab === tab ? 'var(--kb-text)' : 'var(--kb-text-3)'
                     }}
                   >
-                    {tab === 'compiled' ? 'COMPILED' : `RAW SOURCES (${detail.sources.length})`}
+                    {tab === 'compiled' ? 'SUMMARY' : `SOURCES (${detail.sources.length})`}
                   </button>
                 ))}
               </div>
@@ -148,11 +156,11 @@ export function WikiView() {
 
                 <div className="space-y-3">
                   <div className="kb-mono text-xs uppercase tracking-wider" style={{ color: 'var(--kb-text-3)' }}>
-                    SYNTHESIZED MENTAL MODEL (MERGED FROM {detail.sources.length} SOURCE{detail.sources.length === 1 ? '' : 'S'})
+                    WHAT YOU’VE LEARNED · MERGED FROM {detail.sources.length} SOURCE{detail.sources.length === 1 ? '' : 'S'}
                   </div>
                   {c.synthesis.length === 0 ? (
                     <p className="text-xs" style={{ color: 'var(--kb-text-3)' }}>
-                      Not synthesized yet — this source was captured without an LLM.
+                      No summary yet — this was saved without an AI model. Connect one in Settings and the next save on this topic fills it in.
                     </p>
                   ) : (
                     <ul className="space-y-2.5" data-testid="synthesis">
@@ -171,7 +179,7 @@ export function WikiView() {
                 {c.nuances.length > 0 && (
                   <div className="rounded-lg p-4 border space-y-1.5" style={{ background: 'var(--kb-amber-soft)', borderColor: 'rgba(251, 191, 36, 0.35)' }}>
                     <div className="kb-mono text-xs font-semibold uppercase" style={{ color: 'var(--kb-amber)' }}>
-                      ⚡ CROSS-SOURCE NUANCE DETECTED
+                      ⚡ YOUR SOURCES DISAGREE OR ADD NUANCE
                     </div>
                     <ul className="space-y-1.5">
                       {c.nuances.map((n, i) => (
@@ -186,7 +194,7 @@ export function WikiView() {
                 {detail.drills.length > 0 && (
                   <div className="space-y-2">
                     <div className="kb-mono text-xs uppercase tracking-wider" style={{ color: 'var(--kb-text-3)' }}>
-                      CONCEPTUAL DRILLS ({detail.drills.length})
+                      REVIEW QUESTIONS ({detail.drills.length})
                     </div>
                     {detail.drills.map((d) => (
                       <div key={d.id} className="kb-card-2 rounded-md px-3 py-2 text-xs flex items-start justify-between gap-3">
@@ -202,7 +210,7 @@ export function WikiView() {
             ) : (
               <div className="space-y-3" data-testid="raw-sources">
                 <div className="kb-mono text-xs uppercase tracking-wider" style={{ color: 'var(--kb-text-3)' }}>
-                  IMMUTABLE SOURCE ARCHIVE (LOCAL HTML / URL / CHAT SNAPSHOTS)
+                  THE ORIGINALS YOU SAVED · KEPT EXACTLY AS THEY WERE
                 </div>
                 {detail.sources.map((src) => (
                   <div
@@ -277,7 +285,7 @@ export function WikiView() {
             <div className="kb-card rounded-lg p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="kb-mono text-xs uppercase tracking-wider" style={{ color: 'var(--kb-text-3)' }}>
-                  MATURITY LEVEL
+                  STAGE
                 </span>
                 <span className="kb-mono text-xs px-2 py-0.5 rounded" style={{ background: m.bg, color: m.color }}>
                   {summary.retention === null ? m.label : `${m.label} · ${summary.retention}%`}
@@ -311,11 +319,11 @@ export function WikiView() {
                   className="w-full py-2 rounded-md kb-mono text-xs font-semibold"
                   style={{ background: 'var(--kb-accent)', color: '#09090b' }}
                 >
-                  DRILL THIS CONCEPT →
+                  REVIEW THIS TOPIC NOW →
                 </button>
               ) : (
                 <div className="kb-mono text-xs text-center py-1.5 rounded border" style={{ borderColor: 'var(--kb-border)', color: 'var(--kb-text-3)' }}>
-                  {c.kind === 'reference' ? 'Reference note · Search-only' : 'No drills yet'}
+                  {c.kind === 'reference' ? 'Reference note · not reviewed' : 'No review questions yet'}
                 </div>
               )}
             </div>
@@ -323,7 +331,7 @@ export function WikiView() {
             {(detail.links.length > 0 || detail.backlinks.length > 0) && (
               <div className="kb-card rounded-lg p-4 space-y-2.5">
                 <div className="kb-mono text-xs uppercase tracking-wider" style={{ color: 'var(--kb-text-3)' }}>
-                  LINKED CONCEPTS
+                  RELATED TOPICS
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {[...detail.links.map((l) => ({ ...l, back: false })), ...detail.backlinks
@@ -401,6 +409,7 @@ function DeltaEditor({ conceptId, delta }: { conceptId: string; delta: string })
       const res = await api.concepts.updateDelta(conceptId, text);
       lastSaved.current = text;
       setStatus({ kind: 'saved', text: res.commit ? `committed ${res.commit.slice(0, 7)}` : 'saved' });
+      if (text) markMilestone('noted');
     } catch (err) {
       setStatus({ kind: 'error', text: (err as Error).message.replace(/^Error invoking remote method '[^']+': /, '') });
     }
@@ -413,7 +422,7 @@ function DeltaEditor({ conceptId, delta }: { conceptId: string; delta: string })
     <div className="kb-accent-card rounded-lg p-4 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="kb-mono text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--kb-accent)' }}>
-          Δ MY TAKE / MENTAL MODEL DELTA
+          Δ MY NOTES · IN MY OWN WORDS
         </span>
         <span
           className="kb-mono text-xs truncate"
@@ -430,7 +439,7 @@ function DeltaEditor({ conceptId, delta }: { conceptId: string; delta: string })
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label="My take"
+        aria-label="My notes"
         spellCheck
         onBlur={() => void save()}
         onKeyDown={(e) => {
@@ -447,7 +456,7 @@ function DeltaEditor({ conceptId, delta }: { conceptId: string; delta: string })
       />
       {!delta && status.kind === 'idle' && (
         <p className="text-xs" style={{ color: 'var(--kb-text-3)' }}>
-          What clicked or surprised you? Your words are never rewritten by the LLM.
+          What clicked or surprised you? Writing it in your own words is the fastest way to remember it — the AI never rewrites this.
         </p>
       )}
     </div>

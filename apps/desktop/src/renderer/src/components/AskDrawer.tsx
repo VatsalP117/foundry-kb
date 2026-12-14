@@ -26,6 +26,7 @@ export function AskDrawer() {
   const openConcept = useApp((s) => s.openConcept);
   const viewSource = useApp((s) => s.viewSource);
   const llm = useApp((s) => s.info?.llm.chat ?? null);
+  const askPrefill = useApp((s) => s.askPrefill);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -59,8 +60,18 @@ export function AskDrawer() {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [messages]);
 
-  async function send(): Promise<void> {
-    const question = input.trim();
+  // A question handed over from ⌘K is asked straight away.
+  const prefillSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (askPrefill && prefillSent.current !== askPrefill) {
+      prefillSent.current = askPrefill;
+      void send(askPrefill);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askPrefill]);
+
+  async function send(text?: string): Promise<void> {
+    const question = (text ?? input).trim();
     if (!question || busy) return;
     const history: AskTurn[] = messages.filter((m) => !m.error && !m.streaming).map((m) => ({ role: m.role, content: m.content }));
     runId.current = `ask-${Date.now()}`;
@@ -96,10 +107,10 @@ export function AskDrawer() {
       <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--kb-border)', background: 'var(--kb-surface)' }}>
         <div>
           <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-            ⌘J // ASK MY VAULT
+            ⌘J // ASK YOUR LIBRARY
           </div>
           <div className="kb-mono text-xs mt-0.5" style={{ color: 'var(--kb-text-3)' }}>
-            {llm ? `Grounded RAG · ${llm}` : 'No in-app LLM configured'}
+            {llm ? `Answers only from what you saved · ${llm}` : 'Connect an AI model in Settings to ask questions'}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -118,7 +129,7 @@ export function AskDrawer() {
         {messages.length === 0 && (
           <div className="space-y-3 pt-6">
             <p className="text-sm" style={{ color: 'var(--kb-text-2)' }}>
-              Ask anything — answers come only from your concepts, takes and sources, with clickable [[concept]] and [S#] citations.
+              Ask anything. Answers come only from what you’ve saved, with links back to the topic and the original source.
             </p>
             {['When should I pick an LSM-tree over a B-tree?', 'What did I learn about LLM evals?', 'How do my backend concepts connect?'].map((q) => (
               <button key={q} type="button" onClick={() => setInput(q)} className="block w-full text-left kb-card-2 rounded-md px-3 py-2 text-xs kb-interactive" style={{ color: 'var(--kb-text-2)' }}>

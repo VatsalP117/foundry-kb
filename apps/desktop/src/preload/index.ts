@@ -18,8 +18,16 @@ const api: FoundryApi = {
     updateDelta: (id, delta) => ipcRenderer.invoke(IPC.conceptsUpdateDelta, id, delta)
   },
   sources: {
-    raw: (id) => ipcRenderer.invoke(IPC.sourceRaw, id)
+    raw: (id) => ipcRenderer.invoke(IPC.sourceRaw, id),
+    list: (limit) => ipcRenderer.invoke(IPC.sourcesList, limit)
   },
+  reviewPulse: () => ipcRenderer.invoke(IPC.reviewPulse),
+  prefs: {
+    get: () => ipcRenderer.invoke(IPC.prefsGet),
+    set: (patch) => ipcRenderer.invoke(IPC.prefsSet, patch)
+  },
+  onCapture: (listener) => subscribe(IPC.evCapture, listener),
+  onNavigate: (listener) => subscribe(IPC.evNavigate, listener),
   search: (query, options) => ipcRenderer.invoke(IPC.search, query, options),
   radar: () => ipcRenderer.invoke(IPC.radar),
   questions: {

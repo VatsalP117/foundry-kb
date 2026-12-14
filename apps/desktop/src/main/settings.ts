@@ -40,16 +40,24 @@ export function userSettingsFile(): string {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
-export function readUserSettings(): { vaultPath?: string } {
+/** Machine-level settings (not in the vault): vault location + habit preferences. */
+export interface UserSettings {
+  vaultPath?: string;
+  prefs?: Record<string, unknown>;
+  /** YYYY-MM-DD of the last daily review reminder shown. */
+  lastReminderDay?: string;
+}
+
+export function readUserSettings(): UserSettings {
   try {
     const f = userSettingsFile();
-    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { vaultPath?: string }) : {};
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as UserSettings) : {};
   } catch {
     return {};
   }
 }
 
-function writeUserSettings(next: { vaultPath?: string }): void {
+export function writeUserSettings(next: Partial<UserSettings>): void {
   const f = userSettingsFile();
   mkdirSync(path.dirname(f), { recursive: true });
   writeFileSync(f, `${JSON.stringify({ ...readUserSettings(), ...next }, null, 2)}\n`);

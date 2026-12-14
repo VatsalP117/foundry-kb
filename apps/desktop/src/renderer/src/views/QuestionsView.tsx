@@ -81,9 +81,12 @@ export function QuestionsView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-            05 // OPEN QUESTIONS
+            EXPLORE // QUESTIONS
           </div>
-          <h1 className="text-xl font-semibold tracking-tight mt-1">Turn Passive Reading Into Active Problem-Solving</h1>
+          <h1 className="text-xl font-semibold tracking-tight mt-1">Questions you’re working on</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+            Write down a question you care about. Everything you save afterwards is checked against it, and the answer gets better as evidence comes in.
+          </p>
         </div>
         <button
           type="button"

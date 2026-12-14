@@ -55,9 +55,12 @@ export function DigestView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <div className="kb-mono text-xs uppercase tracking-widest" style={{ color: 'var(--kb-accent)' }}>
-            01 // WEEKLY SYNTHESIS DIGEST
+            EXPLORE // WEEKLY DIGEST
           </div>
-          <h1 className="text-xl font-semibold tracking-tight mt-1">What You Learned This Week — and What To Build With It</h1>
+          <h1 className="text-xl font-semibold tracking-tight mt-1">What you learned this week</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--kb-text-2)' }}>
+            A one-page recap of the week: highlights, links between subjects, blind spots and a small project to try.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           {error && (
